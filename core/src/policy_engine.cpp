@@ -1,2 +1,2 @@
 #include "sentineldns/policy_engine.hpp"
-namespace sentineldns { std::optional<DnsResponse> PolicyEngine::evaluate(const QueryContext&) const { return std::nullopt; } } // TODO: policy matching
+namespace sentineldns { PolicyAssessment PolicyEngine::evaluate(const QueryContext&) const { return {}; } } // TODO: policy matching
