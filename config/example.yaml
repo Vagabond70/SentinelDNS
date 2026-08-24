@@ -1,0 +1,20 @@
+schema_version: 1
+server:
+  listen_address: 127.0.0.1
+  listen_port: 5353
+upstream_dns:
+  address: 1.1.1.1 # TODO: resolver consumes this
+  port: 53
+cache:
+  enabled: true
+  max_entries: 10000
+policy:
+  rules_file: policies.yaml # local, user-managed
+telemetry:
+  enabled: true
+  retention_days: 7
+agent:
+  enabled: false
+  api_base_url: http://127.0.0.1:8080
+logging:
+  level: info

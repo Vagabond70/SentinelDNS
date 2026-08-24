@@ -1,0 +1,14 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  scaffold:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.x'}
+      - run: cmake -S . -B build
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure
+      - run: python3 scripts/validate_openapi.py
+      - run: python3 agent/tests/test_contracts.py

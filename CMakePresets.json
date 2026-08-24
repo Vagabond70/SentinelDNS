@@ -1,0 +1,6 @@
+{
+  "version": 3,
+  "configurePresets": [{"name":"default","generator":"Ninja","binaryDir":"${sourceDir}/build","cacheVariables":{"CMAKE_BUILD_TYPE":"Debug","SENTINELDNS_BUILD_TESTS":"ON"}}],
+  "buildPresets": [{"name":"default","configurePreset":"default"}],
+  "testPresets": [{"name":"default","configurePreset":"default","output":{"outputOnFailure":true}}]
+}
