@@ -1,6 +1,19 @@
 #pragma once
 #include "sentineldns/types.hpp"
+#include <vector>
 namespace sentineldns {
 class IPolicyEngine { public: virtual ~IPolicyEngine() = default; virtual PolicyAssessment evaluate(const QueryContext&) const = 0; };
-class PolicyEngine final : public IPolicyEngine { public: PolicyAssessment evaluate(const QueryContext&) const override; };
+// Concrete IPolicyEngine. A pattern matches the query domain on exact name or
+// as a suffix (pattern equals the domain, or the domain ends in .pattern).
+// Among matching enabled policies, the longest (most specific) pattern wins;
+// equal-length ties are decided by the first listed policy. No match allows.
+// Empty patterns never match. Matching is case-sensitive; the DNS adapter
+// normalizes the domain before evaluation.
+class PolicyEngine final : public IPolicyEngine {
+ public:
+  explicit PolicyEngine(std::vector<Policy> policies = {});
+  PolicyAssessment evaluate(const QueryContext&) const override;
+ private:
+  std::vector<Policy> policies_;
+};
 } // namespace sentineldns

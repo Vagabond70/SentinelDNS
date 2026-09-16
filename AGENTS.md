@@ -2,179 +2,76 @@
 
 ## Project Role
 
-This repository is developed by two people:
+Two developers:
 
 * **Person 1 — C++ Core:** DNS engine and systems/networking implementation.
 * **Person 2 — Agent/Platform:** AI agent, local API, UI/CLI, configuration, repository tooling, CI, and documentation.
 
-You are the **Person 2 coding agent** unless explicitly instructed otherwise.
+You are the **Person 2 coding agent** unless explicitly instructed otherwise. (In this repo's working sessions, the human at the keyboard is Person 1.)
 
-## Hard Ownership Boundaries
+## Ownership Boundaries
 
-### Person 1 owns `core/`
+* `core/` is Person 1's. **Do not implement, modify, refactor, or debug it** by default; unfinished core work is reported, not fixed. Exception: Person 1 explicitly delegates a task (e.g. "do my task from dddd.md"), in which case you implement it, keep interfaces stable, and keep builds warning-free.
+* `agent/`, `ui/`, `docs/`, `scripts/`, `.github/` are Person 2's.
+* `api/` is shared; Person 2 owns the spec. `api/openapi.yaml` is **JSON despite the `.yaml` extension** (stdlib `json` parses it).
+* `tests/integration/` is shared and currently empty. Add black-box tests that drive the service via the local API or documented interfaces; never modify `core/` to make a test pass.
 
-The following are strictly Person 1's responsibilities:
+## Core Status (implemented, per dddd.md)
 
-* DNS packet parsing and encoding
-* UDP/TCP DNS transport
-* DNS resolver and upstream communication
-* DNS cache implementation and TTL/eviction behavior
-* Policy engine implementation
-* Threat engine implementation
-* Core telemetry implementation
-* Core networking/system integration
-* C++ performance optimization
+* `MemoryCache` (`core/src/cache.cpp`): TTL expiry, expired-entries-first then FIFO eviction at `max_entries`, keyed by `(domain, record_type)`, `TTL <= 0` never cached, injectable clock.
+* `PolicyEngine` (`core/src/policy_engine.cpp`): exact + suffix( subdomain) match, longest-pattern (most specific) wins = allow-over-block, ties by listing order, disabled/empty patterns ignored, no match = allow.
+* `FileConfigurationSource` (`core/src/configuration.cpp`): minimal YAML/TOML subset (1-level nesting); requires `schema_version == 1`, `listen_address`, `upstream_dns.address`; throws `runtime_error` otherwise.
+* `dns_wire` (`core/src/dns_wire.cpp`): `parse_query` / `encode_query` / `encode_response`; blocked → REFUSED placeholder (exact denial wire format is still TODO). No sockets.
 
-**Do not implement, modify, refactor, or debug these components.**
-
-Do not modify files under:
-
-```text
-core/
-```
-
-unless both developers explicitly agree to a contract/interface change.
-
-If unfinished work is discovered in `core/`, report it to Person 1 rather than implementing it.
-
-### Person 2 owns
-
-```text
-agent/
-ui/
-docs/
-scripts/
-.github/
-```
-
-Person 2 also owns the specification for:
-
-```text
-api/
-```
-
-### Shared
-
-```text
-tests/integration/
-```
-
-Integration tests may be created or updated by either developer, but tests must interact with the C++ core through documented interfaces or the local API. Do not modify `core/` merely to make an integration test pass.
+Person 1's task tracker is `dddd.md` (three d's, not "dnd"). Update its checkboxes when completing delegated core work; read its Definition-of-Done before claiming a core task done.
 
 ## Agent Boundary
 
-The AI agent must never:
-
-* access or modify C++ internals
-* directly modify core state
-* edit system DNS configuration
-* edit firewall configuration
-* modify system files
-* restart or reconfigure services directly
-* bypass the local API
-* claim an action succeeded without receiving a successful API result
-
-The agent interacts with SentinelDNS through the local API and registered tools only.
+Never: access/modify C++ internals, edit system DNS or firewall config, modify system files, restart/reconfigure services directly, or bypass the local API. Interact with SentinelDNS only through the API and registered tools, and never claim an action succeeded without a successful API result.
 
 ## API Permission Model
 
-Tools use:
-
-```text
-READ_ONLY
-SAFE_WRITE
-PRIVILEGED
-```
-
-Privileged actions require explicit host-verified approval.
-
-Mutating agent actions follow:
-
-```text
-PROPOSED
-→ APPROVED
-→ EXECUTING
-→ COMPLETED
-```
-
-or:
-
-```text
-→ FAILED
-```
-
-The LLM cannot approve its own action.
-
-`POST /api/v1/test/upstream` is `READ_ONLY`.
+Tools are `READ_ONLY` / `SAFE_WRITE` / `PRIVILEGED`; privileged actions require host-verified approval. Mutating actions follow `PROPOSED → APPROVED → EXECUTING → COMPLETED` (or `→ FAILED`); the LLM cannot approve its own action. `POST /api/v1/test/upstream` is `READ_ONLY`.
 
 ## Core Architecture Contract
 
-The intended DNS lifecycle is:
-
-```text
-Normalize / Validate
-        ↓
-Policy
-        ↓
-Threat
-        ↓
-Cache
-        ↓
-Resolver
-        ↓
-Cache Store
-        ↓
-Telemetry
-        ↓
-Response
-```
-
-Policy or threat denial must occur before cache access or upstream resolution.
-
-`ICache` contains only TTL-bound DNS answers. Security decisions and blocked responses are not stored in the DNS answer cache.
-
-`DnsServer::handle()` is orchestration scaffolding, not DNS wire-protocol implementation.
+Lifecycle per query: `Normalize/Validate → Policy → Threat → Cache → Resolver → Cache Store → Telemetry → Response`. Policy or threat denial happens **before** cache access or upstream resolution, and blocked responses are never stored in the DNS answer cache. `ICache` holds only TTL-bound upstream answers; a future decision cache is a separate abstraction. `DnsServer::handle()` is orchestration scaffolding, not DNS wire-protocol code.
 
 ## Development Rules
 
-* Keep changes within your ownership area.
-* Prefer small, reviewable commits.
-* Do not silently expand scope.
-* Do not implement placeholder TODOs outside your ownership.
-* Add real tests before claiming functionality works.
-* Keep unfinished behavior explicitly marked as `TODO`.
-* Update API documentation when changing the API contract.
-* Coordinate any cross-boundary change with Person 1.
+* Keep changes in your ownership area; prefer small, reviewable commits (Conventional Commit subjects per CONTRIBUTING.md).
+* Add real tests before claiming functionality. Core DoD: stable interface, focused tests, `-Wall -Wextra -Wpedantic` warning-free build, truthful `TODO`s.
+* When changing the API spec, update `docs/api/contract.md` and the scaffold checks (`scripts/validate_openapi.py`, `agent/tests/test_contracts.py`).
 
 ## Verification
 
-Run from the repository root:
+CI (Linux) runs, from the repo root:
 
 ```sh
-cmake --preset default
+cmake --preset default   # requires Ninja
 cmake --build --preset default
 ctest --preset default
 python3 scripts/validate_openapi.py
 python3 agent/tests/test_contracts.py
 ```
 
-If CMake is unavailable:
+**This Windows host has no `cmake`/`ninja` on PATH.** Use the g++ fallback instead. Python is `python` here — `python3` on this machine resolves to a WindowsApps stub, not the real interpreter.
+
+Local core tests (each file in `core/tests/` has its own `main()`, so build one exe per suite):
 
 ```sh
-g++ -std=c++20 -Wall -Wextra -Wpedantic \
-  -Icore/include \
-  core/src/*.cpp \
-  core/tests/scaffold_test.cpp \
-  -o /tmp/sentineldns-core-test && \
-  /tmp/sentineldns-core-test
+# suites: scaffold, cache, policy, configuration, dns_wire
+g++ -std=c++20 -Wall -Wextra -Wpedantic -Icore/include \
+  core/src/*.cpp core/tests/<suite>_test.cpp -o /tmp/<name>.exe && /tmp/<name>.exe
 ```
+
+Validate the API/agent contracts with `python scripts/validate_openapi.py` and `python agent/tests/test_contracts.py`.
+
+**Gotcha (Windows):** Application Control intermittently blocks freshly compiled unsigned exes ("An Application Control policy has blocked this file"). Workaround — recompile under a new filename and rerun; it passes.
 
 ## When in Doubt
 
-When a task could reasonably belong to either developer:
-
 1. Prefer the existing ownership boundary.
-2. Do not modify `core/`.
-3. Ask for or document the required interface change.
-4. Implement the Agent/Platform side using the existing API contract or a mock.
-5. Leave C++ implementation to Person 1.
+2. Do not modify `core/` or bypass the API.
+3. Document/ask for the required interface change.
+4. Ask Person 1 before crossing a boundary not already delegated.

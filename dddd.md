@@ -3,9 +3,9 @@
 Work in small, reviewable branches such as `core/cache-interface`.
 
 - [x] Document `DnsServer::handle` ordering: normalized/validated input proceeds through policy, threat, cache, resolver, cache store, telemetry, and response. It remains orchestration scaffolding.
-- [ ] Add an in-memory `ICache` implementation with explicit TTL and eviction semantics; add unit tests for hit, miss, expiry, and flush.
-- [ ] Define policy matching behavior (exact names, suffixes, precedence, allow-over-block rules) and implement a concrete `IPolicyEngine` with tests.
-- [ ] Implement versioned YAML/TOML configuration loading behind `IConfigurationSource`; validate all required values and test invalid input.
+- [x] Add an in-memory `ICache` implementation (`MemoryCache`) with TTL expiry and FIFO/expired-first eviction; unit tests cover hit, miss, expiry, flush, eviction, record-type keying, replacement.
+- [x] Define policy matching behavior (exact names, suffix/subdomain matching, longest-pattern precedence, allow-over-block, tie by listing order) and implement a concrete `PolicyEngine` with tests.
+- [x] Implement versioned YAML/TOML configuration loading behind `IConfigurationSource` (`FileConfigurationSource`); validate required values, schema version, and test invalid input.
 - [ ] Design DNS wire message parsing/serialization as a separate, tested module. Do not attach sockets yet.
 - [ ] Add a UDP listener adapter that turns a parsed DNS query into `QueryContext` and serializes the core response.
 - [ ] Implement an upstream resolver adapter with timeouts, bounded retries, and error mapping. Do not add cloud dependencies.
