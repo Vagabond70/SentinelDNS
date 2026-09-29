@@ -108,4 +108,5 @@ bypass the local API. Never claim an action succeeded without a real API result.
 * The C++ core is an out-of-process child supervised by the control-plane host over local IPC;
   the core owns DNS runtime state exclusively and the host owns all filesystem access. The core
   reads exactly one file (its own bootstrap config) — never the policy rules file, which the
-  host parses and pushes over IPC. `PolicyConfig::rules_file` is scheduled for removal.
+  host parses and pushes over IPC. `PolicyConfig::rules_file` is scheduled for removal. The IPC
+  wire contract is `docs/api/ipc.md` (NDJSON over a 0600 Unix domain socket).
