@@ -12,6 +12,7 @@ Work in small, reviewable branches such as `core/cache-interface`.
 - [x] Define cache boundary: `ICache` holds TTL-bound upstream DNS answers only; blocked/security-generated responses and decisions are excluded. A decision cache, if needed, is separate.
 - [ ] Add a minimal local telemetry sink and tests. Avoid recording sensitive client identifiers unnecessarily.
 - [ ] Replace `PolicyConfig::rules_file` with an IPC socket path in `CoreConfiguration`, and drop the core-side policy *file source* idea in favour of a policy *sink* fed over IPC. The control-plane host owns all filesystem access; the core reads only its own bootstrap config. Update `configuration.cpp` and `configuration_test.cpp` with it.
+- [ ] Make the unmatched-domain decision configurable. `IPolicyEngine` currently hardcodes "No match allows"; study-only mode requires "no match blocks" for the chosen `default` in the policy file. Decide how the default reaches a `PolicyEngine` (constructor argument or pushed with the rule set) — this is a documented interface change. `Policy` also needs to carry the file's `reason` as its audit label (it has `id` today, but the file schema defines `action`, `pattern`, `reason`).
 - [ ] Add unit tests for all failure paths and an integration test only once the listener exists.
 
 ## Definition of done for each task
