@@ -172,6 +172,82 @@ void empty_qname_rejected_on_encode() {
   const DnsResponse r{Decision::allow, {}, DnsAnswer{}};
   assert(encode_response(q, r).empty());
 }
+
+std::vector<std::uint8_t> query_with_question(const std::vector<std::uint8_t>& question) {
+  std::vector<std::uint8_t> wire = bytes({0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
+  wire.insert(wire.end(), question.begin(), question.end());
+  wire.insert(wire.end(), {0x00, 0x01, 0x00, 0x01});
+  return wire;
+}
+
+void multiple_questions_rejected() {
+  std::vector<std::uint8_t> wire(12, 0);
+  wire[2] = 0x01;
+  wire[4] = 0x00;
+  wire[5] = 0x02; // qdcount 2
+  wire.insert(wire.end(), {1, 'a', 0x00, 0x00, 0x01, 0x00, 0x01});
+  wire.insert(wire.end(), {1, 'b', 0x00, 0x00, 0x01, 0x00, 0x01});
+  const auto parsed = parse_query(wire);
+  assert(!parsed.ok);
+  assert(parsed.error == DnsWireError::unsupported_question_count);
+}
+
+void forward_pointer_rejected() {
+  // A pointer at offset 12 to offset 16 points forward, which RFC 1035 forbids.
+  const auto parsed = parse_query(query_with_question({0xC0, 0x10, 1, 'z', 0x00}));
+  assert(!parsed.ok);
+  assert(parsed.error == DnsWireError::malformed_name);
+}
+
+void pointer_into_header_rejected() {
+  // Offset 0 is the transaction ID, never a name.
+  const auto parsed = parse_query(query_with_question({0xC0, 0x00}));
+  assert(!parsed.ok);
+  assert(parsed.error == DnsWireError::malformed_name);
+}
+
+void compression_pointers_are_unusable_in_a_query() {
+  // The question name begins at offset 12, so a backward pointer can only
+  // reach the fixed header, which is never a name. Self-referential and
+  // cyclic pointers must be rejected rather than decoded.
+  for (const std::vector<std::uint8_t>& question :
+       {std::vector<std::uint8_t>{0xC0, 0x0E},             // forward, to itself + 2
+        std::vector<std::uint8_t>{0xC0, 0x0C},             // exact self reference
+        std::vector<std::uint8_t>{1, 'a', 0xC0, 0x0C}}) {  // cyclic via own label
+    const auto parsed = parse_query(query_with_question(question));
+    assert(!parsed.ok);
+    assert(parsed.error == DnsWireError::malformed_name);
+  }
+}
+
+void leading_zero_ipv4_records_are_skipped() {
+  const DnsQuery q{0x8888, 1, 1, "octal.test"};
+  for (const char* record : {"01.2.3.4", "1.2.3.04", "1.2.3.00", "00.1.1.1"}) {
+    const DnsResponse r{Decision::allow, {}, DnsAnswer{{record}, std::chrono::seconds{60}}};
+    assert(u16(encode_response(q, r), 6) == 0);
+  }
+  const DnsResponse ok{Decision::allow, {}, DnsAnswer{{"0.0.0.0"}, std::chrono::seconds{60}}};
+  assert(u16(encode_response(q, ok), 6) == 1);
+}
+
+void answer_class_echoes_question_class() {
+  const DnsQuery q{0x9999, 1, 3, "version.bind"}; // CHAOS class
+  const DnsResponse r{Decision::allow, {}, DnsAnswer{{"1.2.3.4"}, std::chrono::seconds{60}}};
+  const auto wire = encode_response(q, r);
+  const std::size_t answer_offset = 18 + q.qname.size();
+  assert(u16(wire, 4) == 1);
+  assert(u16(wire, 6) == 1);
+  assert(u16(wire, answer_offset + 2) == 1);
+  assert(u16(wire, answer_offset + 4) == 3); // CHAOS, matching the question
+}
+
+void block_suppresses_answers_for_any_class() {
+  const DnsQuery q{0xAAAA, 1, 3, "evil.test"};
+  const DnsResponse r{Decision::block, "policy denied", DnsAnswer{{"1.2.3.4"}, std::chrono::seconds{60}}};
+  const auto wire = encode_response(q, r);
+  assert(u16(wire, 2) == 0x8085);
+  assert(u16(wire, 6) == 0);
+}
 }
 
 int main() {
@@ -189,4 +265,11 @@ int main() {
   block_returns_refused_without_answers();
   raw_bytes_shape_used_for_unknown_qtypes();
   empty_qname_rejected_on_encode();
+  multiple_questions_rejected();
+  forward_pointer_rejected();
+  pointer_into_header_rejected();
+  compression_pointers_are_unusable_in_a_query();
+  leading_zero_ipv4_records_are_skipped();
+  answer_class_echoes_question_class();
+  block_suppresses_answers_for_any_class();
 }

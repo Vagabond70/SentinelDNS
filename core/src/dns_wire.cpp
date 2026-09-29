@@ -11,7 +11,6 @@ namespace {
 constexpr std::uint16_t kHeaderSize = 12;
 constexpr std::uint16_t kTypeA = 1;
 constexpr std::uint16_t kTypeAAAA = 28;
-constexpr std::uint16_t kClassIN = 1;
 constexpr std::uint16_t kFlagQR = 0x8000;
 constexpr std::uint16_t kFlagRA = 0x0080;
 constexpr std::uint16_t kFlagRD = 0x0100;
@@ -38,6 +37,7 @@ struct DecodedName { bool ok = false; std::string name; std::size_t next = 0; };
 DecodedName decode_name(const std::vector<std::uint8_t>& packet, std::size_t offset) {
   std::string name;
   std::size_t cursor = offset;
+  std::size_t next = 0;
   std::size_t hops = 0;
   bool jumped = false;
   while (true) {
@@ -47,8 +47,12 @@ DecodedName decode_name(const std::vector<std::uint8_t>& packet, std::size_t off
     if ((length & 0xC0) == 0xC0) {
       if (cursor + 1 >= packet.size()) return {};
       const std::size_t target = ((length & 0x3F) << 8) | packet[cursor + 1];
-      if (!jumped) { cursor += 2; /* position after name in original message */ }
       if (target >= packet.size()) return {};
+      // RFC 1035 4.1.4: a pointer must reference an earlier occurrence of the
+      // name. Offsets below the fixed header are the transaction ID and counts,
+      // never a name, so a pointer there is malformed too.
+      if (target < kHeaderSize || target >= cursor) return {};
+      if (!jumped) next = cursor + 2; // name ends right after this pointer
       cursor = target;
       jumped = true;
       continue;
@@ -56,16 +60,16 @@ DecodedName decode_name(const std::vector<std::uint8_t>& packet, std::size_t off
     if ((length & 0xC0) != 0) return {};
     if (length > 63) return {};
     if (length == 0) {
-      if (!jumped) cursor += 1;
+      if (!jumped) next = cursor + 1;
       break;
     }
     if (static_cast<std::size_t>(length) + 1 > packet.size() - cursor) return {};
     if (!name.empty()) name.push_back('.');
     for (std::uint8_t i = 0; i < length; ++i) name.push_back(static_cast<char>(packet[cursor + 1 + i]));
-    if (!jumped) cursor += 1 + length;
+    cursor += 1 + length; // advance whether or not we arrived via a pointer
     if (name.size() > 253) return {};
   }
-  return {true, name, cursor};
+  return {true, name, next};
 }
 
 std::vector<std::uint8_t> encode_name(const std::string& name) {
@@ -99,7 +103,9 @@ std::vector<std::uint8_t> parse_ipv4(const std::string& s) {
       value = value * 10 + (c - '0');
     }
     if (value > 255) return {};
-    if (part < 3 && (value == 0 && token.size() > 1)) return {};
+    // Reject any leading zero: "01" is ambiguous (octal-looking) and is a
+    // standard way to smuggle a second textual form of the same address.
+    if (token.size() > 1 && token[0] == '0') return {};
     out.push_back(static_cast<std::uint8_t>(value));
     if (part < 3) start = dot + 1;
   }
@@ -167,6 +173,9 @@ DnsParseResult parse_query(const std::vector<std::uint8_t>& packet) {
   if ((flags & kFlagQR) != 0) { result.error = DnsWireError::not_a_query; return result; }
   if (opcode != 0) { result.error = DnsWireError::unsupported_opcode; return result; }
   if (qdcount == 0) { result.error = DnsWireError::missing_question; return result; }
+  // This resolver answers exactly one question; answering a partial packet
+  // would silently drop questions the client believes were asked.
+  if (qdcount != 1) { result.error = DnsWireError::unsupported_question_count; return result; }
 
   const auto decoded = decode_name(packet, kHeaderSize);
   if (!decoded.ok) { result.error = DnsWireError::malformed_name; return result; }
@@ -235,7 +244,7 @@ std::vector<std::uint8_t> encode_response(const DnsQuery& query, const DnsRespon
     out.push_back(0xC0);
     out.push_back(0x0C); // pointer to question name at offset 12
     write_u16(out, query.qtype);
-    write_u16(out, kClassIN);
+    write_u16(out, query.qclass); // answer CLASS must echo the question's
     write_u32(out, static_cast<std::uint32_t>(response.answer.ttl.count()));
     write_u16(out, static_cast<std::uint16_t>(rdata.size()));
     out.insert(out.end(), rdata.begin(), rdata.end());

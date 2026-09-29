@@ -4,11 +4,11 @@
 #include <string>
 #include <vector>
 namespace sentineldns {
-enum class DnsWireError { none, truncated, malformed_name, not_a_query, missing_question, unsupported_opcode };
+enum class DnsWireError { none, truncated, malformed_name, not_a_query, missing_question, unsupported_opcode, unsupported_question_count };
 struct DnsQuery { std::uint16_t id = 0; std::uint16_t qtype = 1; std::uint16_t qclass = 1; std::string qname; };
 struct DnsParseResult { bool ok = false; DnsWireError error = DnsWireError::none; DnsQuery query{}; };
 // Parses a DNS packet into a standardized query. The fixed 12-byte header must
-// be a standard query (QR clear, opcode 0) with at least one question. Names
+// be a standard query (QR clear, opcode 0) with exactly one question. Names
 // decode with pointer compression support. This module does no I/O and is not a
 // socket or listener adapter.
 DnsParseResult parse_query(const std::vector<std::uint8_t>& packet);

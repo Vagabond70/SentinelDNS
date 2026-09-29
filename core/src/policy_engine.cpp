@@ -1,15 +1,38 @@
 #include "sentineldns/policy_engine.hpp"
+#include <cctype>
 #include <string>
+#include <string_view>
 #include <utility>
 namespace sentineldns {
 
 namespace {
-bool matches(const std::string& pattern, const std::string& domain) {
-  if (pattern.empty()) return false;
-  if (domain == pattern) return true;
+char lower(char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); }
+
+// Patterns are user-authored and may be written fully qualified. The wire form
+// never carries a trailing dot, so keeping one would leave the rule dead.
+std::string strip_trailing_dots(std::string_view pattern) {
+  std::size_t end = pattern.size();
+  while (end > 0 && pattern[end - 1] == '.') --end;
+  return std::string(pattern.substr(0, end));
+}
+
+// DNS names are case-insensitive (RFC 1035 2.3.3). Comparing case-sensitively
+// would let ADS.EXAMPLE.COM slip past a rule for ads.example.com.
+bool equals_ignore_case(std::string_view a, std::string_view b) {
+  if (a.size() != b.size()) return false;
+  for (std::size_t i = 0; i < a.size(); ++i) {
+    if (lower(a[i]) != lower(b[i])) return false;
+  }
+  return true;
+}
+
+bool matches(const std::string& pattern, std::string_view domain) {
+  if (pattern.empty() || domain.empty()) return false;
+  if (equals_ignore_case(domain, pattern)) return true;
   if (domain.size() <= pattern.size()) return false;
   const auto dot = domain.size() - pattern.size() - 1;
-  return domain[dot] == '.' && domain.compare(dot + 1, pattern.size(), pattern) == 0;
+  if (domain[dot] != '.') return false;
+  return equals_ignore_case(domain.substr(dot + 1), pattern);
 }
 
 std::string describe(const Policy& policy) {
@@ -17,7 +40,9 @@ std::string describe(const Policy& policy) {
 }
 } // namespace
 
-PolicyEngine::PolicyEngine(std::vector<Policy> policies) : policies_(std::move(policies)) {}
+PolicyEngine::PolicyEngine(std::vector<Policy> policies) : policies_(std::move(policies)) {
+  for (auto& policy : policies_) policy.pattern = strip_trailing_dots(policy.pattern);
+}
 
 PolicyAssessment PolicyEngine::evaluate(const QueryContext& query) const {
   const auto& domain = query.question.domain;

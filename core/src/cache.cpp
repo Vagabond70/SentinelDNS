@@ -41,8 +41,13 @@ void MemoryCache::put(const DnsQuestion& question, const DnsAnswer& answer) {
     return;
   }
 
-  evictExpired(now);
-  if (map_.size() >= max_entries_) evictOldest();
+  // Reclaim only when actually at capacity. The expired scan is O(n), and
+  // expiry is otherwise handled lazily on access, so skipping it below
+  // capacity is behaviour-free and keeps steady-state inserts O(1).
+  if (map_.size() >= max_entries_) {
+    evictExpired(now);
+    if (map_.size() >= max_entries_) evictOldest();
+  }
 
   order_.push_back(question);
   map_.emplace(question, Entry{answer, expires_at, std::prev(order_.end())});

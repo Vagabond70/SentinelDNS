@@ -72,6 +72,37 @@ void reason_identifies_deciding_policy() {
   assert(result.decision == Decision::block);
   assert(result.reason.find("policy-7") != std::string::npos);
 }
+
+void matching_ignores_case() {
+  PolicyEngine engine({rule("p1", "ads.example.test", Decision::block)});
+  assert(engine.evaluate(query("ADS.EXAMPLE.TEST")).decision == Decision::block);
+  assert(engine.evaluate(query("Ads.Example.Test")).decision == Decision::block);
+  assert(engine.evaluate(query("ads.example.test")).decision == Decision::block);
+  assert(engine.evaluate(query("ADS.EXAMPLE.TEST")).decision != Decision::allow);
+}
+
+void case_insensitive_suffix_matching() {
+  PolicyEngine engine({rule("p1", "evil.test", Decision::block)});
+  assert(engine.evaluate(query("A.EVIL.TEST")).decision == Decision::block);
+  assert(engine.evaluate(query("deep.B.Evil.Test")).decision == Decision::block);
+}
+
+void fully_qualified_pattern_still_matches() {
+  PolicyEngine engine({rule("p1", "ads.example.test.", Decision::block)});
+  assert(engine.evaluate(query("ads.example.test")).decision == Decision::block);
+  assert(engine.evaluate(query("x.ads.example.test")).decision == Decision::block);
+}
+
+void pattern_of_only_dots_never_matches() {
+  PolicyEngine engine({rule("p1", ".", Decision::block)});
+  assert(engine.evaluate(query("anything.test")).decision == Decision::allow);
+}
+
+void case_variants_still_respect_specificity() {
+  PolicyEngine engine({rule("block", "evil.test", Decision::block), rule("allow", "safe.evil.test", Decision::allow)});
+  assert(engine.evaluate(query("SAFE.EVIL.TEST")).decision == Decision::allow);
+  assert(engine.evaluate(query("other.EVIL.TEST")).decision == Decision::block);
+}
 }
 
 int main() {
@@ -86,4 +117,9 @@ int main() {
   first_listed_rule_wins_ties();
   empty_pattern_never_matches();
   reason_identifies_deciding_policy();
+  matching_ignores_case();
+  case_insensitive_suffix_matching();
+  fully_qualified_pattern_still_matches();
+  pattern_of_only_dots_never_matches();
+  case_variants_still_respect_specificity();
 }

@@ -7,8 +7,10 @@ class IPolicyEngine { public: virtual ~IPolicyEngine() = default; virtual Policy
 // as a suffix (pattern equals the domain, or the domain ends in .pattern).
 // Among matching enabled policies, the longest (most specific) pattern wins;
 // equal-length ties are decided by the first listed policy. No match allows.
-// Empty patterns never match. Matching is case-sensitive; the DNS adapter
-// normalizes the domain before evaluation.
+// Empty patterns never match. Matching is case-insensitive because DNS names
+// are, and a pattern's trailing dot is dropped at construction so a
+// fully-qualified rule still matches. The DNS adapter remains responsible for
+// validating the domain before evaluation.
 class PolicyEngine final : public IPolicyEngine {
  public:
   explicit PolicyEngine(std::vector<Policy> policies = {});
