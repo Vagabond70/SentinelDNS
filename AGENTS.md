@@ -77,7 +77,7 @@ parses it with stdlib `json`. Adding or changing an operation means updating, to
 1. `api/openapi.yaml` (every operation needs `x-permission`)
 2. `docs/api/contract.md`
 3. `agent/tools/registry.py` (the tool list mirrors the API)
-4. `agent/tests/test_contracts.py` — note `assert len(TOOLS) == 10` is a hardcoded tripwire
+4. `agent/tests/test_contracts.py` — note `assert len(TOOLS) == 7` is a hardcoded tripwire
 5. `scripts/validate_openapi.py` (asserts required paths and specific permissions)
 
 Mismatched counts fail loudly, which is intended. `agent/tests/test_contracts.py` is bare
@@ -86,10 +86,13 @@ Mismatched counts fail loudly, which is intended. `agent/tests/test_contracts.py
 
 ## Agent boundary
 
-Tools are `READ_ONLY` / `SAFE_WRITE` / `PRIVILEGED`. Mutating work is a proposal:
-`PROPOSED → APPROVED → EXECUTING → COMPLETED | FAILED`, and an LLM cannot approve its own
-action. `POST /api/v1/test/upstream` is `READ_ONLY` and must stay non-mutating. Only the API
-host validates authorization, approval, and state transitions.
+Policy changes are reviewed edits to `config/policies.yaml` made with the
+`sentineldns-policy` skill, validated by its bundled script, and merged by a human — never
+through the local API. The HTTP API (`api/openapi.yaml`) is read-only diagnostics plus one
+`PRIVILEGED` operation, `POST /api/v1/cache/flush`, which requires a host-issued approval
+token. The old `SAFE_WRITE` tier and the `PROPOSED → APPROVED → EXECUTING → COMPLETED |
+FAILED` action loop are retired. `POST /api/v1/test/upstream` is `READ_ONLY` and must stay
+non-mutating. Only the API host validates authorization and approval.
 
 Never: read/modify C++ internals, edit system DNS or firewall config, touch system files, or
 bypass the local API. Never claim an action succeeded without a real API result.

@@ -6,9 +6,18 @@ The intended lifecycle is: receive query → normalize/validate at the DNS adapt
 
 `ICache` stores only TTL-bound upstream DNS answers. It never stores a security decision or a blocked/generated response; a future decision cache must be a separate abstraction. `ALLOW` resolves normally, `BLOCK` eventually produces a standards-appropriate DNS denial response (wire choice remains TODO), and `OBSERVE` resolves normally while recording the security observation.
 
-The local control plane is specified before it is implemented in `api/openapi.yaml`. The agent can only call that API through its tool registry. This keeps provider-specific model adapters and prompts out of the C++ core.
+The local control plane is specified before it is implemented in `api/openapi.yaml`. The API
+exposes read-only status and diagnostics plus one gated privileged operation; policy changes
+are reviewed edits to `config/policies.yaml`, parsed by the host, and pushed to the core over
+IPC. Tooling lives outside the C++ core.
 
-`flush_cache` is intentionally privileged and includes host-verified approval metadata. `POST /api/v1/test/upstream` is read-only. Mutating agent actions follow `PROPOSED → APPROVED → EXECUTING → COMPLETED` (or `FAILED`); the API host, rather than the agent, owns authorization, validation, audit records, and all filesystem access.
+Policy is only ever read through the API (`GET /api/v1/policies`, reflecting the active
+enforced set). `flush_cache` is the single privileged runtime operation and requires
+host-verified explicit approval. `POST /api/v1/test/upstream` is read-only. The retired
+`SAFE_WRITE` tier and the `PROPOSED → APPROVED → EXECUTING → COMPLETED | FAILED` action loop
+were the autonomous-LLM control surface; policy mutation now flows through git review in
+`config/policies.yaml` instead. The API host owns authorization, validation, audit records,
+and all filesystem access.
 
 ## Decisions
 
