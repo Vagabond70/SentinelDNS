@@ -108,6 +108,47 @@ Request payload:
 Answer payload is the `policy.set` request shape. Used by the host for reconciliation and
 audit; must always return the last committed set.
 
+### `domains.check` — evaluate one domain against the active policy
+
+Request payload:
+
+    {"domain":"ads.example.com"}
+
+Answer payload is the API `DomainCheck` shape:
+
+    {"domain":"ads.example.com","decision":"block","reason":"matched blocking rule"}
+
+- `decision` reflects the last committed `policy.set`, or the empty set before the first
+  one. Rule matching is the core engine's: longest pattern wins in listing order,
+  case-insensitive, then the `default`. The core is authoritative; the host never evaluates
+  policy itself.
+- The engine's unmatched-domain default is still hardcoded to `allow`
+  (`policy_engine.hpp`); making it configurable (`dddd.md`) is what makes study-mode answers
+  accurate. Until that lands, a `default: block` mode can legitimately report `allow` for an
+  unmatched domain; that gap is documented, not silently papered over.
+- `observe` decisions are reported as-is; nothing enforces or records them here.
+
+### `upstream.test` — probe a supplied resolver (READ_ONLY)
+
+Request payload:
+
+    {"address":"1.1.1.1","port":53}
+
+`port` is optional, default `53`. The core sends one bounded UDP query (single-root NS, no
+EDNS) to that address and reports reachability only. Answer payload:
+
+    {"address":"1.1.1.1","port":53,"reachable":true,"rtt_ms":9}
+
+or, on failure:
+
+    {"address":"1.1.1.1","port":53,"reachable":false,"rtt_ms":null,"error":"timeout"}
+
+- Targeted at the supplied resolver only; it never mutates configured upstream state,
+  matching the API's `READ_ONLY` contract.
+- The resolver adapter is a stub (`resolver.cpp`), so until it exists the core answers
+  `ok:false` with code `unimplemented` — a caller must be able to distinguish "unreachable"
+  from "cannot test yet".
+
 ### `status.get`
 
 Answer payload: `{"listening":true,"uptime_seconds":123}`.
@@ -143,6 +184,8 @@ remove a stale socket file before the next spawn.
 - `bad_version` — handshake version mismatch; the core closes after responding.
 - `invalid_message` — unparseable JSON, unknown `type`, missing `id`.
 - `malformed_policy` — a valid envelope whose policy payload fails the structural check.
+- `unimplemented` — recognized message the core cannot yet perform (e.g. `upstream.test`
+  until the resolver exists); the core still answers and keeps serving.
 - `not_found` — request for data that does not exist (reserved; nothing uses it yet).
 - `internal` — core fault; the core should still answer and keep serving.
 
@@ -159,5 +202,7 @@ remove a stale socket file before the next spawn.
 `tests/integration/` (shared) must cover, once the core binary exists: create-from-scratch
 bootstrap via a host-written file, `ready` parse, `hello` then `bad_version` (with version
 `999`), `policy.set` + `policy.get` round-trip, `malformed_policy` rejection that keeps the
-connection alive, `stats.get` monotonic counters, `cache.flush`, and `shutdown` followed by
-a successful respawn.
+connection alive, `domains.check` for a matched rule and for an unmatched fallback before any
+`policy.set`, `upstream.test` answering `unimplemented` while the resolver is a stub,
+`stats.get` monotonic counters, `cache.flush`, and `shutdown` followed by a successful
+respawn.

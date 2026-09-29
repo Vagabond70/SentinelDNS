@@ -48,12 +48,12 @@ def _policies(state: Any, groups: Sequence[str], body: Mapping[str, Any] | None)
 
 def _domain_check(state: Any, groups: Sequence[str], body: Mapping[str, Any] | None) -> tuple[int, Mapping[str, Any]]:
     # Needs a core-side evaluator (no such IPC message yet). Deliberately unimplemented.
-    raise ProtocolError("internal", "domain evaluation requires a core-side checker")
+    raise ProtocolError("unimplemented", "domain evaluation requires a core-side checker")
 
 
 def _upstream_test(state: Any, groups: Sequence[str], body: Mapping[str, Any] | None) -> tuple[int, Mapping[str, Any]]:
     # Requires the resolver, which does not exist yet. Deliberately unimplemented.
-    raise ProtocolError("internal", "upstream testing requires a resolver")
+    raise ProtocolError("unimplemented", "upstream testing requires a resolver")
 
 
 def _cache_flush(state: Any, groups: Sequence[str], body: Mapping[str, Any] | None) -> tuple[int, Mapping[str, Any]]:
