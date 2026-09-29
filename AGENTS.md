@@ -24,6 +24,7 @@ cmake --build --preset default
 ctest --preset default
 python3 scripts/validate_openapi.py
 python3 agent/tests/test_contracts.py
+python3 host/tests/test_server.py
 ```
 
 Toolchain on this machine is complete: cmake 4.4, ninja, g++ 16, clang-format, Python 3.14.
@@ -63,7 +64,9 @@ listing order, case-insensitive with trailing-dot patterns stripped at construct
 (`parse_query` / `encode_query` / `encode_response`, no sockets).
 
 Note `core/` builds as a **library only** — there is no `main()` and no runnable binary, and
-`ui/` is empty. The whole product is unrunnable today; that is expected at this stage.
+`ui/` is empty. The control-plane host (`host/`) runs and serves its API, but it has no core
+to talk to and the resolver does not exist, so end-to-end DNS is still unrunnable; that is
+expected at this stage.
 
 Still stubs: `resolver.cpp`, `telemetry.cpp`, `threat_engine.cpp` (each returns `{}`), and
 `dns_server.cpp` has no listener, wire wiring, or TTL handling. The blocked-response wire
