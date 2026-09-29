@@ -1,77 +1,107 @@
-# SentinelDNS Working Guide
+# SentinelDNS working guide
 
-## Project Role
+Local-first, single-user DNS security agent. C++20 domain core + a not-yet-implemented
+local control plane. Bootstrap contracts exist; most runtime behavior does not.
 
-Two developers:
+## Roles and ownership
 
-* **Person 1 — C++ Core:** DNS engine and systems/networking implementation.
-* **Person 2 — Agent/Platform:** AI agent, local API, UI/CLI, configuration, repository tooling, CI, and documentation.
+Two developers work this repo:
 
-You are the **Person 2 coding agent** unless explicitly instructed otherwise. (In this repo's working sessions, the human at the keyboard is Person 1.)
+* **Person 1 — C++ core:** `core/`. Do not implement, refactor, or debug it by default.
+  Unfinished core work is *reported, not fixed*. Only cross the line when explicitly delegated.
+* **Person 2 — agent/platform:** `agent/`, `ui/`, `docs/`, `scripts/`, repo tooling.
+* `api/` is a shared contract; Person 2 owns the spec. `tests/integration/` is shared.
 
-## Ownership Boundaries
+Branches are `core/<topic>` / `agent/<topic>` / `api/<topic>` / `docs/<topic>` with
+Conventional Commit subjects (see `CONTRIBUTING.md`). Core work is tracked in `dddd.md`, which
+records the remaining unimplemented adapters.
 
-* `core/` is Person 1's. **Do not implement, modify, refactor, or debug it** by default; unfinished core work is reported, not fixed. Exception: Person 1 explicitly delegates a task (e.g. "do my task from dddd.md"), in which case you implement it, keep interfaces stable, and keep builds warning-free.
-* `agent/`, `ui/`, `docs/`, `scripts/`, `.github/` are Person 2's.
-* `api/` is shared; Person 2 owns the spec. `api/openapi.yaml` is **JSON despite the `.yaml` extension** (stdlib `json` parses it).
-* `tests/integration/` is shared and currently empty. Add black-box tests that drive the service via the local API or documented interfaces; never modify `core/` to make a test pass.
-
-## Core Status (implemented, per dddd.md)
-
-* `MemoryCache` (`core/src/cache.cpp`): TTL expiry, expired-entries-first then FIFO eviction at `max_entries`, keyed by `(domain, record_type)`, `TTL <= 0` never cached, injectable clock.
-* `PolicyEngine` (`core/src/policy_engine.cpp`): exact + suffix( subdomain) match, longest-pattern (most specific) wins = allow-over-block, ties by listing order, disabled/empty patterns ignored, no match = allow.
-* `FileConfigurationSource` (`core/src/configuration.cpp`): minimal YAML/TOML subset (1-level nesting); requires `schema_version == 1`, `listen_address`, `upstream_dns.address`; throws `runtime_error` otherwise.
-* `dns_wire` (`core/src/dns_wire.cpp`): `parse_query` / `encode_query` / `encode_response`; blocked → REFUSED placeholder (exact denial wire format is still TODO). No sockets.
-
-Person 1's task tracker is `dddd.md` (three d's, not "dnd"). Update its checkboxes when completing delegated core work; read its Definition-of-Done before claiming a core task done.
-
-## Agent Boundary
-
-Never: access/modify C++ internals, edit system DNS or firewall config, modify system files, restart/reconfigure services directly, or bypass the local API. Interact with SentinelDNS only through the API and registered tools, and never claim an action succeeded without a successful API result.
-
-## API Permission Model
-
-Tools are `READ_ONLY` / `SAFE_WRITE` / `PRIVILEGED`; privileged actions require host-verified approval. Mutating actions follow `PROPOSED → APPROVED → EXECUTING → COMPLETED` (or `→ FAILED`); the LLM cannot approve its own action. `POST /api/v1/test/upstream` is `READ_ONLY`.
-
-## Core Architecture Contract
-
-Lifecycle per query: `Normalize/Validate → Policy → Threat → Cache → Resolver → Cache Store → Telemetry → Response`. Policy or threat denial happens **before** cache access or upstream resolution, and blocked responses are never stored in the DNS answer cache. `ICache` holds only TTL-bound upstream answers; a future decision cache is a separate abstraction. `DnsServer::handle()` is orchestration scaffolding, not DNS wire-protocol code.
-
-## Development Rules
-
-* Keep changes in your ownership area; prefer small, reviewable commits (Conventional Commit subjects per CONTRIBUTING.md).
-* Add real tests before claiming functionality. Core DoD: stable interface, focused tests, `-Wall -Wextra -Wpedantic` warning-free build, truthful `TODO`s.
-* When changing the API spec, update `docs/api/contract.md` and the scaffold checks (`scripts/validate_openapi.py`, `agent/tests/test_contracts.py`).
-
-## Verification
-
-CI (Linux) runs, from the repo root:
+## Verification (run from repo root)
 
 ```sh
-cmake --preset default   # requires Ninja
+cmake --preset default
 cmake --build --preset default
 ctest --preset default
 python3 scripts/validate_openapi.py
 python3 agent/tests/test_contracts.py
 ```
 
-**This Windows host has no `cmake`/`ninja` on PATH.** Use the g++ fallback instead. Python is `python` here — `python3` on this machine resolves to a WindowsApps stub, not the real interpreter.
+Toolchain on this machine is complete: cmake 4.4, ninja, g++ 16, clang-format, Python 3.14.
 
-Local core tests (each file in `core/tests/` has its own `main()`, so build one exe per suite):
+`enable_testing()` is now called **both** in the top-level `CMakeLists.txt` and in
+`core/CMakeLists.txt`. If you ever see `No tests were found!!!` while ctest exits 0, the
+top-level call is what went missing — without it no `build/CTestTestfile.cmake` is generated
+and every ctest invocation, including the one CI runs, silently tests nothing while looking
+green. That bug shipped once; check it first if a suite goes missing.
 
-```sh
-# suites: scaffold, cache, policy, configuration, dns_wire
-g++ -std=c++20 -Wall -Wextra -Wpedantic -Icore/include \
-  core/src/*.cpp core/tests/<suite>_test.cpp -o /tmp/<name>.exe && /tmp/<name>.exe
-```
+Focused runs: `ctest --test-dir build -R core_cache_tests` (or `--dir build/core`, equivalent).
+Each of the 5 suites (scaffold, cache, policy, configuration, dns_wire) is its own executable
+with its own `main()`; there is no single aggregate test binary. `dddd.md` has a
+Definition-of-Done per core task: stable interface, focused tests, warning-free build,
+truthful `TODO`s. Note `-Wall -Wextra -Wpedantic` is `PRIVATE` to `sentineldns_core`, so it
+covers `core/src/` but not test files.
 
-Validate the API/agent contracts with `python scripts/validate_openapi.py` and `python agent/tests/test_contracts.py`.
+There is no pre-commit config and no task runner (no Makefile/justfile) — C++ formatting is
+unenforced. CI is a single job, `.github/workflows/ci.yml`: it bypasses the Ninja presets,
+running `cmake -S . -B build` + `cmake --build build --parallel`, then ctest, then both Python
+checks. It has no lint or format step. Nothing verifies formatting or style except you.
 
-**Gotcha (Windows):** Application Control intermittently blocks freshly compiled unsigned exes ("An Application Control policy has blocked this file"). Workaround — recompile under a new filename and rerun; it passes.
+## Core architecture contract
 
-## When in Doubt
+`DnsServer::handle` is orchestration scaffolding, not wire-protocol code. Fixed order:
+`policy → threat → cache → resolve → cache store → telemetry`. A `BLOCK` decision from
+either policy or threat must skip cache lookup **and** resolution **and** answer caching.
+`core_scaffold_tests` enforces this; do not weaken it.
 
-1. Prefer the existing ownership boundary.
-2. Do not modify `core/` or bypass the API.
-3. Document/ask for the required interface change.
-4. Ask Person 1 before crossing a boundary not already delegated.
+`ICache` holds only TTL-bound upstream answers. It must never hold allow/block/observe
+decisions and must not be reused as a decision cache — that is a separate abstraction.
+
+Implemented (`core/src/`): `cache.cpp` (MemoryCache, TTL + expired-first/FIFO eviction,
+injectable clock), `policy_engine.cpp` (exact + suffix match, longest pattern wins, ties by
+listing order, case-insensitive with trailing-dot patterns stripped at construction),
+`configuration.cpp` (YAML/TOML subset, throws `runtime_error` on bad input), `dns_wire.cpp`
+(`parse_query` / `encode_query` / `encode_response`, no sockets).
+
+Note `core/` builds as a **library only** — there is no `main()` and no runnable binary, and
+`ui/` is empty. The whole product is unrunnable today; that is expected at this stage.
+
+Still stubs: `resolver.cpp`, `telemetry.cpp`, `threat_engine.cpp` (each returns `{}`), and
+`dns_server.cpp` has no listener, wire wiring, or TTL handling. The blocked-response wire
+format is TODO. Keep those TODOs truthful.
+
+## API contract coupling
+
+`api/openapi.yaml` is **JSON despite the `.yaml` extension** — `scripts/validate_openapi.py`
+parses it with stdlib `json`. Adding or changing an operation means updating, together:
+
+1. `api/openapi.yaml` (every operation needs `x-permission`)
+2. `docs/api/contract.md`
+3. `agent/tools/registry.py` (the tool list mirrors the API)
+4. `agent/tests/test_contracts.py` — note `assert len(TOOLS) == 10` is a hardcoded tripwire
+5. `scripts/validate_openapi.py` (asserts required paths and specific permissions)
+
+Mismatched counts fail loudly, which is intended. `agent/tests/test_contracts.py` is bare
+`assert` at module scope, not pytest — run it with plain `python3`, from any directory
+(it fixes `sys.path` itself).
+
+## Agent boundary
+
+Tools are `READ_ONLY` / `SAFE_WRITE` / `PRIVILEGED`. Mutating work is a proposal:
+`PROPOSED → APPROVED → EXECUTING → COMPLETED | FAILED`, and an LLM cannot approve its own
+action. `POST /api/v1/test/upstream` is `READ_ONLY` and must stay non-mutating. Only the API
+host validates authorization, approval, and state transitions.
+
+Never: read/modify C++ internals, edit system DNS or firewall config, touch system files, or
+bypass the local API. Never claim an action succeeded without a real API result.
+
+## Other gotchas
+
+* `docs/development/setup.md` says to copy config to `config/local.yaml` and calls it ignored.
+  It is not — `.gitignore` only covers `config/*.local.yaml`. Use the `*.local.yaml` suffix or
+  do not commit it.
+* **Do not run `clang-format -i` here.** `.clang-format` exists (LLVM, 2-space, 100 col) but
+  the committed C++ does not follow it — `dns_wire.cpp` alone has ~107 violations at HEAD.
+  The de-facto style is dense hand-formatting, several short statements per line. Match the
+  surrounding code; reformatting buries real changes in noise. `.editorconfig` (2-space, LF,
+  final newline) does hold.
+* `config/example.yaml` documents shape only. Anything reading `upstream_dns.address` is TODO.
