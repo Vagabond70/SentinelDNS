@@ -1,0 +1,21 @@
+# SentinelDNS policy — study-only mode (smoke-test starter)
+default: block
+rules:
+  - action: allow
+    pattern: khanacademy.org
+    reason: Study site for math, science, and computing
+  - action: allow
+    pattern: kastatic.org
+    reason: Khan Academy asset/CDN; Khan's own web-filter notice requires it unblocked
+  - action: allow
+    pattern: kasandbox.org
+    reason: Khan Academy exercise sandbox; Khan's own web-filter notice requires it unblocked
+  - action: allow
+    pattern: wikipedia.org
+    reason: Encyclopedia
+  - action: allow
+    pattern: wiktionary.org
+    reason: Dictionary (study reference)
+  - action: allow
+    pattern: wikimedia.org
+    reason: Media host for article images (upload.wikimedia.org); Wikimedia production domain
