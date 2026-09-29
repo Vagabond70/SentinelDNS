@@ -13,6 +13,16 @@ The local control plane is specified before it is implemented in `api/openapi.ya
 ## Decisions
 
 - Local-first: bind control APIs to loopback by default; no cloud dependency.
+- Single user on one machine first. LAN and multi-user are deferred: there is no
+  authentication in `api/openapi.yaml`, so a network-reachable control plane would have no
+  access control at all. A later LAN design needs an auth layer and per-user approval binding.
+- Out-of-process core: the C++ DNS core runs as a supervised child process of the local
+  control-plane host and talks to it over a local IPC interface. DNS runtime state — cache,
+  policy set, resolution, upstream — is owned exclusively by the C++ core. The host owns
+  authorization, approval, audit, and filesystem access. Neither side reaches into the other.
+  The core reads exactly one file, its own bootstrap config, because it must know its bind
+  address and the IPC socket path before the channel exists. Everything else crosses the IPC.
+  Policy rules are pushed host → core; the core never opens the rules file.
 - Contract first: version API and configuration from day one.
 - Composition over inheritance: narrow interfaces enable fakes in unit tests.
 - No resolver behavior is implied by placeholder responses; each is marked TODO.

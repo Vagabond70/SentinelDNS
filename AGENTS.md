@@ -105,3 +105,7 @@ bypass the local API. Never claim an action succeeded without a real API result.
   surrounding code; reformatting buries real changes in noise. `.editorconfig` (2-space, LF,
   final newline) does hold.
 * `config/example.yaml` documents shape only. Anything reading `upstream_dns.address` is TODO.
+* The C++ core is an out-of-process child supervised by the control-plane host over local IPC;
+  the core owns DNS runtime state exclusively and the host owns all filesystem access. The core
+  reads exactly one file (its own bootstrap config) — never the policy rules file, which the
+  host parses and pushes over IPC. `PolicyConfig::rules_file` is scheduled for removal.

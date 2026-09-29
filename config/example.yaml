@@ -1,7 +1,12 @@
 schema_version: 1
+# This file is the core's BOOTSTRAP config only: what the core needs before the
+# IPC channel exists. Policy rules, upstream changes, and anything user-facing are
+# owned by the control-plane host and arrive over IPC. See ARCHITECTURE.md.
 server:
   listen_address: 127.0.0.1
   listen_port: 5353
+ipc:
+  socket_path: /run/sentineldns/core.sock
 upstream_dns:
   address: 1.1.1.1 # TODO: resolver consumes this
   port: 53
@@ -9,7 +14,7 @@ cache:
   enabled: true
   max_entries: 10000
 policy:
-  rules_file: policies.yaml # local, user-managed
+  rules_file: policies.yaml # HOST-owned; the core must not open this. Slated for removal from CoreConfiguration.
 telemetry:
   enabled: true
   retention_days: 7
