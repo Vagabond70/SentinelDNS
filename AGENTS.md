@@ -25,6 +25,7 @@ ctest --preset default
 python3 scripts/validate_openapi.py
 python3 agent/tests/test_contracts.py
 python3 host/tests/test_server.py
+python3 tests/integration/test_core_contract.py
 ```
 
 Toolchain on this machine is complete: cmake 4.4, ninja, g++ 16, clang-format, Python 3.14.
@@ -36,10 +37,15 @@ and every ctest invocation, including the one CI runs, silently tests nothing wh
 green. That bug shipped once; check it first if a suite goes missing.
 
 Focused runs: `ctest --test-dir build -R core_cache_tests` (or `--dir build/core`, equivalent).
-Each of the 5 suites (scaffold, cache, policy, configuration, dns_wire) is its own executable
-with its own `main()`; there is no single aggregate test binary. `dddd.md` has a
-Definition-of-Done per core task: stable interface, focused tests, warning-free build,
-truthful `TODO`s. Note `-Wall -Wextra -Wpedantic` is `PRIVATE` to `sentineldns_core`, so it
+Each suite is its own executable with its own `main()`; there is no single aggregate test
+binary. As of `8ff2739` there are 10 registered suites — the original 5 (scaffold, cache,
+policy, configuration, dns_wire) plus udp_listener, ipc_server, resolver, telemetry, and
+threat — but `core_udp_listener_tests` does not compile, so only 9 actually run.
+`tests/integration/test_core_contract.py` is the Python harness that drives the real binary
+over IPC and the DNS listener; it needs `build/core/sentineldns-core` to exist.
+`dddd.md` has a Definition-of-Done per core task: stable interface, focused tests,
+warning-free build, truthful `TODO`s. Note `-Wall -Wextra -Wpedantic` is `PRIVATE` to
+`sentineldns_core`, so it covers `core/src/` but not test files or `main.cpp`. Note `-Wall -Wextra -Wpedantic` is `PRIVATE` to `sentineldns_core`, so it
 covers `core/src/` but not test files.
 
 There is no pre-commit config and no task runner (no Makefile/justfile) — C++ formatting is
@@ -57,20 +63,28 @@ either policy or threat must skip cache lookup **and** resolution **and** answer
 `ICache` holds only TTL-bound upstream answers. It must never hold allow/block/observe
 decisions and must not be reused as a decision cache — that is a separate abstraction.
 
-Implemented (`core/src/`): `cache.cpp` (MemoryCache, TTL + expired-first/FIFO eviction,
+Also implemented (`core/src/`): `cache.cpp` (MemoryCache, TTL + expired-first/FIFO eviction,
 injectable clock), `policy_engine.cpp` (exact + suffix match, longest pattern wins, ties by
-listing order, case-insensitive with trailing-dot patterns stripped at construction),
-`configuration.cpp` (YAML/TOML subset, throws `runtime_error` on bad input), `dns_wire.cpp`
-(`parse_query` / `encode_query` / `encode_response`, no sockets).
+listing order, case-insensitive with trailing-dot patterns stripped at construction, plus a
+configurable unmatched-domain `default_decision`), `configuration.cpp` (YAML/TOML subset,
+throws `runtime_error` on bad input), `dns_wire.cpp` (`parse_query` / `encode_query` /
+`encode_response`, no sockets).
 
-Note `core/` builds as a **library only** — there is no `main()` and no runnable binary, and
-`ui/` is empty. The control-plane host (`host/`) runs and serves its API, but it has no core
-to talk to and the resolver does not exist, so end-to-end DNS is still unrunnable; that is
-expected at this stage.
+As of `8ff2739` the core is no longer a library only: `main.cpp` builds a runnable
+`sentineldns-core`, and `udp_listener.cpp`, `ipc_server.cpp`, `resolver.cpp`, `telemetry.cpp`,
+and `threat_engine.cpp` are implemented. It reads exactly one file (its bootstrap config) and
+prints `ready <pid>` on stdout once both the DNS listener and the IPC socket are bound.
 
-Still stubs: `resolver.cpp`, `telemetry.cpp`, `threat_engine.cpp` (each returns `{}`), and
-`dns_server.cpp` has no listener, wire wiring, or TTL handling. The blocked-response wire
-format is TODO. Keep those TODOs truthful.
+Known-open items in `core/`, all Person 1's to fix and none of them to be papered over:
+the build is **broken** (`core/tests/udp_listener_test.cpp` has an unclosed brace, so the
+listener's only test does not compile), the IPC socket is created `0755` where
+`docs/api/ipc.md` requires `0600`, and `resolver.cpp` accepts upstream replies without
+matching the DNS transaction ID or the source address. See `docs/reviews/` for the full
+report. `ui/` is still empty, so the product has no UI.
+
+The blocked-response wire format is still TODO: `encode_response` maps `BLOCK` to REFUSED
+(rcode 5), which is provisional and not the final agreed denial shape. Keep that TODO
+truthful — do not let it get deleted along with the surrounding review notes.
 
 ## API contract coupling
 
@@ -110,9 +124,11 @@ bypass the local API. Never claim an action succeeded without a real API result.
   The de-facto style is dense hand-formatting, several short statements per line. Match the
   surrounding code; reformatting buries real changes in noise. `.editorconfig` (2-space, LF,
   final newline) does hold.
-* `config/example.yaml` documents shape only. Anything reading `upstream_dns.address` is TODO.
+* `config/example.yaml` documents the bootstrap shape the host writes for the core.
+  `resolver.cpp` now reads `upstream_dns.address` / `upstream_dns.port` from it.
 * The C++ core is an out-of-process child supervised by the control-plane host over local IPC;
   the core owns DNS runtime state exclusively and the host owns all filesystem access. The core
   reads exactly one file (its own bootstrap config) — never the policy rules file, which the
-  host parses and pushes over IPC. `PolicyConfig::rules_file` is scheduled for removal. The IPC
+  host parses and pushes over IPC. `PolicyConfig::rules_file` is gone (`IpcConfig::socket_path`
+  replaced it). The IPC
   wire contract is `docs/api/ipc.md` (NDJSON over a 0600 Unix domain socket).

@@ -50,6 +50,9 @@ The host never polls for the socket and never parses DNS answers out of the core
 - The core services the socket sequentially in arrival order. The host may pipeline
   (send several requests) but each request must be written in one `send` and responses come
   back in request order. The host must use a single writer.
+- Only one connection is serviced at a time. A second concurrent connection is not answered
+  until the first closes, so the host must not open a parallel client (this includes
+  diagnostics: reuse the existing connection).
 
 ## Envelope and correlation
 
@@ -145,9 +148,9 @@ or, on failure:
 
 - Targeted at the supplied resolver only; it never mutates configured upstream state,
   matching the API's `READ_ONLY` contract.
-- The resolver adapter is a stub (`resolver.cpp`), so until it exists the core answers
-  `ok:false` with code `unimplemented` — a caller must be able to distinguish "unreachable"
-  from "cannot test yet".
+- `reachable:false` plus an `error` means the probe ran and the resolver did not answer.
+  While the resolver adapter is a stub the core answers `ok:false` with code
+  `unimplemented` instead, so a caller can still tell "unreachable" from "cannot test yet".
 
 ### `status.get`
 
@@ -165,8 +168,8 @@ to invent behavior behind these numbers.
 ### `events.get`
 
 Answer payload is an array like the `event` push payloads shown above, most recent first.
-The precise retention and schema of threat events is TODO while `threat_engine.cpp` is a
-stub; until then it is an empty array.
+Retention and the precise threat-event schema are still provisional while the threat rules
+themselves are an empty set pushed by the host; an empty array is a valid answer at any time.
 
 ### `cache.flush`
 
@@ -203,6 +206,10 @@ remove a stale socket file before the next spawn.
 bootstrap via a host-written file, `ready` parse, `hello` then `bad_version` (with version
 `999`), `policy.set` + `policy.get` round-trip, `malformed_policy` rejection that keeps the
 connection alive, `domains.check` for a matched rule and for an unmatched fallback before any
-`policy.set`, `upstream.test` answering `unimplemented` while the resolver is a stub,
-`stats.get` monotonic counters, `cache.flush`, and `shutdown` followed by a successful
-respawn.
+`policy.set`, `upstream.test` answering with its documented payload shape (no network
+required), `stats.get` monotonic counters, `cache.flush`, and `shutdown` followed by a
+successful respawn.
+
+`tests/integration/test_core_contract.py` implements this list. It is currently red on one
+check — the socket mode is `0755`, not `0600` — which is a real `core/` defect, not a harness
+problem.
