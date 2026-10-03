@@ -38,11 +38,10 @@ green. That bug shipped once; check it first if a suite goes missing.
 
 Focused runs: `ctest --test-dir build -R core_cache_tests` (or `--dir build/core`, equivalent).
 Each suite is its own executable with its own `main()`; there is no single aggregate test
-binary. As of `8ff2739` there are 10 registered suites — the original 5 (scaffold, cache,
-policy, configuration, dns_wire) plus udp_listener, ipc_server, resolver, telemetry, and
-threat — but `core_udp_listener_tests` does not compile, so only 9 actually run.
-`tests/integration/test_core_contract.py` is the Python harness that drives the real binary
-over IPC and the DNS listener; it needs `build/core/sentineldns-core` to exist.
+binary. As of `f7e846d` all 10 registered suites compile and pass — the original 5 (scaffold,
+cache, policy, configuration, dns_wire) plus udp_listener, ipc_server, resolver, telemetry,
+and threat. `tests/integration/test_core_contract.py` is the Python harness that drives the
+real binary over IPC and the DNS listener; it needs `build/core/sentineldns-core` to exist.
 `dddd.md` has a Definition-of-Done per core task: stable interface, focused tests,
 warning-free build, truthful `TODO`s. Note `-Wall -Wextra -Wpedantic` is `PRIVATE` to
 `sentineldns_core`, so it covers `core/src/` but not test files or `main.cpp`. Note `-Wall -Wextra -Wpedantic` is `PRIVATE` to `sentineldns_core`, so it
@@ -75,12 +74,11 @@ As of `8ff2739` the core is no longer a library only: `main.cpp` builds a runnab
 and `threat_engine.cpp` are implemented. It reads exactly one file (its bootstrap config) and
 prints `ready <pid>` on stdout once both the DNS listener and the IPC socket are bound.
 
-Known-open items in `core/`, all Person 1's to fix and none of them to be papered over:
-the build is **broken** (`core/tests/udp_listener_test.cpp` has an unclosed brace, so the
-listener's only test does not compile), the IPC socket is created `0755` where
-`docs/api/ipc.md` requires `0600`, and `resolver.cpp` accepts upstream replies without
-matching the DNS transaction ID or the source address. See `docs/reviews/` for the full
-report. `ui/` is still empty, so the product has no UI.
+Known-open item in `core/`, Person 1's to fix: `resolver.cpp` accepts upstream replies
+without matching the DNS transaction ID or the source address, so a spoofed reply could be
+cached and served. It also services the UDP listener on one thread, so a slow upstream stalls
+every client. Both are written up in `docs/reviews/`. `ui/` is still empty, so the product
+has no UI.
 
 The blocked-response wire format is still TODO: `encode_response` maps `BLOCK` to REFUSED
 (rcode 5), which is provisional and not the final agreed denial shape. Keep that TODO

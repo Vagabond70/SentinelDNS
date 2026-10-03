@@ -40,12 +40,11 @@ python3 .opencode/skills/sentineldns-policy/scripts/validate_policies.py config/
 
 Working end-to-end: the core serves DNS and answers the IPC contract, the host serves its
 API over it, and study mode (`default: block` + allowlist) is verified by
-`tests/integration/test_core_contract.py`. Known-open in `core/`: the build is currently
-broken (`udp_listener_test.cpp` has an unclosed brace), the IPC socket is created `0755`
-where the contract requires `0600`, and the resolver does not validate the transaction ID or
-source address of upstream replies — see [docs/reviews/](docs/reviews/). `ui/` is still empty,
-so the product has no UI. The core reads exactly one file (its bootstrap config); policy
-reaches it only over IPC.
+`tests/integration/test_core_contract.py`. Known-open in `core/`: the resolver does not
+validate the transaction ID or source address of upstream replies, and the UDP listener
+services one client at a time so a slow upstream stalls the rest — see
+[docs/reviews/](docs/reviews/). `ui/` is still empty, so the product has no UI. The core
+reads exactly one file (its bootstrap config); policy reaches it only over IPC.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [development setup](docs/development/setup.md),
 and [CONTRIBUTING.md](CONTRIBUTING.md).

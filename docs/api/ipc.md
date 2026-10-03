@@ -210,6 +210,5 @@ connection alive, `domains.check` for a matched rule and for an unmatched fallba
 required), `stats.get` monotonic counters, `cache.flush`, and `shutdown` followed by a
 successful respawn.
 
-`tests/integration/test_core_contract.py` implements this list. It is currently red on one
-check — the socket mode is `0755`, not `0600` — which is a real `core/` defect, not a harness
-problem.
+`tests/integration/test_core_contract.py` implements this list, and the socket mode is
+additionally asserted by `core_ipc_server_tests`.
