@@ -1,7 +1,10 @@
 #include "sentineldns/resolver.hpp"
 #include "sentineldns/dns_wire.hpp"
+#include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <mutex>
+#include <random>
 #include <vector>
 
 #ifdef _WIN32
@@ -110,6 +113,30 @@ std::uint16_t string_to_qtype(const std::string& type_str) {
   return 1; // Default to A
 }
 
+// RFC 1035 4.1.1: the transaction ID must be unpredictable. A fixed ID lets an
+// off-path attacker echo the query back with forged records, because the reply is
+// accepted without any correlation at all.
+std::uint16_t random_transaction_id() {
+  static std::mutex mu;
+  static std::mt19937 rng{std::random_device{}()};
+  const std::lock_guard<std::mutex> lock(mu);
+  return static_cast<std::uint16_t>(rng() & 0xFFFFu);
+}
+
+// An answer is only ours if the ID matches, QR is set, and the question is the one
+// we asked. Comparing the question bytes verbatim avoids re-implementing name
+// normalisation and also rejects "right name, wrong type/class" confusion.
+bool response_matches_request(const std::vector<std::uint8_t>& response,
+                              const std::vector<std::uint8_t>& request) {
+  if (response.size() < 12 || request.size() < 12) return false;
+  if (response.size() < request.size()) return false;
+  if (response[0] != request[0] || response[1] != request[1]) return false;
+  if ((response[2] & 0x80) == 0) return false;
+  const std::uint16_t qdcount = (static_cast<std::uint16_t>(response[4]) << 8) | response[5];
+  if (qdcount != 1) return false;
+  return std::equal(request.begin() + 12, request.end(), response.begin() + 12);
+}
+
 } // namespace
 
 Resolver::Resolver(std::string upstream_address, unsigned short upstream_port,
@@ -131,10 +158,9 @@ DnsAnswer Resolver::resolve(const QueryContext& query) {
     return {};
   }
 
-  DnsQuery wire_query{0x1234, string_to_qtype(query.question.record_type), 1, query.question.domain};
-  std::vector<std::uint8_t> req_packet = encode_query(wire_query);
-
-  std::vector<std::uint8_t> resp_buf(2048);
+  const std::uint16_t query_id = random_transaction_id();
+  DnsQuery wire_query{query_id, string_to_qtype(query.question.record_type), 1, query.question.domain};
+  const std::vector<std::uint8_t> req_packet = encode_query(wire_query);
 
   for (int attempt = 0; attempt <= max_retries_; ++attempt) {
     sendto(sock, reinterpret_cast<const char*>(req_packet.data()), static_cast<int>(req_packet.size()), 0,
@@ -152,10 +178,21 @@ DnsAnswer Resolver::resolve(const QueryContext& query) {
     if (sel > 0 && FD_ISSET(sock, &fds)) {
       sockaddr_in from{};
       socklen_t from_len = sizeof(from);
-      int bytes = recvfrom(sock, reinterpret_cast<char*>(resp_buf.data()), static_cast<int>(resp_buf.size()), 0,
-                           reinterpret_cast<sockaddr*>(&from), &from_len);
+      std::vector<std::uint8_t> resp_buf(2048);
+      const int bytes = recvfrom(sock, reinterpret_cast<char*>(resp_buf.data()),
+                                 static_cast<int>(resp_buf.size()), 0,
+                                 reinterpret_cast<sockaddr*>(&from), &from_len);
       if (bytes > 12) {
+        // The socket is unconnected, so the kernel filters nothing: a datagram that
+        // did not come from the upstream we asked is not an answer to this query.
+        if (from.sin_family != target.sin_family || from.sin_port != target.sin_port ||
+            from.sin_addr.s_addr != target.sin_addr.s_addr) {
+          continue;
+        }
         resp_buf.resize(static_cast<std::size_t>(bytes));
+        if (!response_matches_request(resp_buf, req_packet)) {
+          continue;  // wrong ID or question: a forgery or a stale reply
+        }
         CLOSE_RES_SOCK(sock);
         return parse_dns_response_records(resp_buf);
       }
@@ -185,8 +222,8 @@ bool Resolver::probe(const std::string& address, unsigned short port, long long&
   }
 
   // Root NS query for reachability probe
-  DnsQuery probe_q{0x9999, 1, 1, "a.root-servers.net"};
-  std::vector<std::uint8_t> req = encode_query(probe_q);
+  DnsQuery probe_q{random_transaction_id(), 1, 1, "a.root-servers.net"};
+  const std::vector<std::uint8_t> req = encode_query(probe_q);
 
   auto t_start = std::chrono::steady_clock::now();
   sendto(sock, reinterpret_cast<const char*>(req.data()), static_cast<int>(req.size()), 0,
@@ -204,14 +241,23 @@ bool Resolver::probe(const std::string& address, unsigned short port, long long&
   auto t_end = std::chrono::steady_clock::now();
 
   if (sel > 0 && FD_ISSET(sock, &fds)) {
-    char buf[512];
+    std::vector<std::uint8_t> buf(2048);
     sockaddr_in from{};
     socklen_t from_len = sizeof(from);
-    int bytes = recvfrom(sock, buf, sizeof(buf), 0, reinterpret_cast<sockaddr*>(&from), &from_len);
-    CLOSE_RES_SOCK(sock);
+    const int bytes = recvfrom(sock, reinterpret_cast<char*>(buf.data()), static_cast<int>(buf.size()), 0,
+                               reinterpret_cast<sockaddr*>(&from), &from_len);
     if (bytes >= 12) {
-      rtt_ms = std::chrono::duration_cast<std::chrono::milliseconds>(t_end - t_start).count();
-      return true;
+      buf.resize(static_cast<std::size_t>(bytes));
+      // Same correlation rules as resolve(): a spoofed datagram must not be
+      // reported as "the upstream answered".
+      const bool from_upstream = from.sin_family == target.sin_family &&
+                                 from.sin_port == target.sin_port &&
+                                 from.sin_addr.s_addr == target.sin_addr.s_addr;
+      if (from_upstream && response_matches_request(buf, req)) {
+        rtt_ms = std::chrono::duration_cast<std::chrono::milliseconds>(t_end - t_start).count();
+        CLOSE_RES_SOCK(sock);
+        return true;
+      }
     }
   }
 
