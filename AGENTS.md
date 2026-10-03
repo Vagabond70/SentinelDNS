@@ -74,11 +74,9 @@ As of `8ff2739` the core is no longer a library only: `main.cpp` builds a runnab
 and `threat_engine.cpp` are implemented. It reads exactly one file (its bootstrap config) and
 prints `ready <pid>` on stdout once both the DNS listener and the IPC socket are bound.
 
-Known-open item in `core/`, Person 1's to fix: `resolver.cpp` accepts upstream replies
-without matching the DNS transaction ID or the source address, so a spoofed reply could be
-cached and served. It also services the UDP listener on one thread, so a slow upstream stalls
-every client. Both are written up in `docs/reviews/`. `ui/` is still empty, so the product
-has no UI.
+Known-open item in `core/`, Person 1's to fix: the UDP listener services the socket on one
+thread, so a slow upstream stalls every other client. It is written up in `docs/reviews/`.
+`ui/` is still empty, so the product has no UI.
 
 The blocked-response wire format is still TODO: `encode_response` maps `BLOCK` to REFUSED
 (rcode 5), which is provisional and not the final agreed denial shape. Keep that TODO
