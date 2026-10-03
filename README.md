@@ -37,6 +37,20 @@ python3 tests/integration/test_core_contract.py
 python3 .opencode/skills/sentineldns-policy/scripts/validate_policies.py config/policies.yaml
 ```
 
+## Running it on this machine
+
+```sh
+./scripts/sentineldns-net.sh start     # start the core in the background
+./scripts/sentineldns-net.sh enable    # point this machine's DNS at it
+./scripts/sentineldns-net.sh status    # what is running, plus a resolve/blocked check
+./scripts/sentineldns-net.sh disable   # restore the original DNS
+```
+
+`enable` redirects the system resolver for the default-route interface to the local
+core, so every lookup on the machine is filtered by `config/policies.yaml`. It does not
+survive a reboot; re-run `start` and `enable` after one. While it is enabled, DNS fails
+if the core is not running, so `disable` is the way out.
+
 ## Status
 
 Working end-to-end: the core serves DNS and answers the IPC contract, the host serves its
