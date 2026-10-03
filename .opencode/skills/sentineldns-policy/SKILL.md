@@ -34,6 +34,24 @@ rules:
 
 DNS filtering is domain-level, not URL-level: a site either passes whole or not at all. Strict allowlists also break pages unless the allowlist includes each study site's supporting infrastructure (CDNs, asset and API hosts, fonts). Research and add those as their own `allow` rules.
 
+This is also the hard limit on any platform request. If the user asks for "developer things on YouTube", the only two available answers are the whole domain or none of it: SentinelDNS cannot allow a tutorial channel while blocking entertainment on the same domain. Say this plainly, offer whole-domain-or-block, and suggest the platform's own controls if they want within-site filtering.
+
+## Essential-services baseline
+
+Government and essential-service domains are allowlisted **first**, in every mode, and must
+survive any mode change. Before writing a study, developer, or focus policy, confirm the
+baseline is present and say which country it covers — these are country-specific
+(`gov.in`, `gov.uk`, `gov.br`, `usa.gov`). A filter that blocks Aadhaar, tax filing, or UPI
+is broken even if it blocks every distracting site correctly.
+
+Two techniques matter here:
+
+- **Suffix the whole zone when every host in it qualifies.** `gov.in` matches the apex and
+  every subdomain, so one rule covers UIDAI, DigiLocker, Income Tax, GST, Passport, EPFO,
+  and cybercrime. Prefer this over enumerating departments.
+- **Never suffix a single label.** `sbi` or `com` would match that string anywhere in the
+  tree; the validator rejects it for this reason.
+
 Matching facts that shape what you write (implemented and tested in `core/src/policy_engine.cpp`):
 
 - Matching is suffix-based: a pattern matches itself and every subdomain (`pattern == domain`, or `domain` ends in `.pattern`). An `allow` on `khanacademy.org` already covers `www.khanacademy.org`. There are no `*` wildcards — never write one.
@@ -46,7 +64,9 @@ Matching facts that shape what you write (implemented and tested in `core/src/po
 ### Step 1: Classify the request
 
 - **Study-only from intent** — the user says something like "I only want content related to study". This is a setup task: research, propose an allowlist, set `default: block`.
-- **Extend an existing allowlist** — a specific study site or category is missing under `default: block`.
+- **Category/focus mode from intent** — the user says "I only want developer related things", "focus mode for writing", and so on. Same shape as study-only, with that category's canonical sites: set `default: block`, allowlist the category plus the essential-services baseline, and state which platforms stay blocked.
+- **Switch mode** — replace the active allowlist for a different category. Say plainly that the previous category's rules are replaced, and that the previous version stays recoverable in git history.
+- **Extend an existing allowlist** — a specific site or category is missing under `default: block`.
 - **Security add** — a specific domain should be blocked under `default: allow`.
 - **Audit** — inspect the current policy for over-blocking, gaps, duplicates, or stale reasons.
 - **Ask** — is X blocked, or what would match X. Answer from the current file; do not edit.
@@ -59,6 +79,19 @@ For a study-only setup, the allowlist is the whole product. Research until you c
 2. Map its supporting infrastructure: asset/CDN/API hosts it loads from (e.g. video streams, fonts, analytics that are required to function). A page whose assets are all blocked looks broken, not filtered.
 3. Verify a domain serves study content before allowing it. If you cannot verify, do not add it — say so.
 4. Keep the list narrow: allow the specific site and its required subdomains and support hosts, never a whole registry or every domain of a platform.
+5. Resolve every candidate before adding it, and drop what does not resolve:
+
+   ```sh
+   python3 -c "import socket,sys; [socket.getaddrinfo(d,443) or print(d,'ok') for d in sys.argv[1:]]" DOMAIN...
+   ```
+
+   A dead rule is not harmless — it reads as protection that is not there. Note that a
+   pattern may legitimately not resolve while its subdomains do (`githubusercontent.com`,
+   `mdn.mozilla.net`): that is a valid suffix rule, so check the hosts you actually care
+   about, not only the apex.
+
+6. Include the essential-services baseline. Under a category mode it is what keeps the
+   filter from breaking the user's real life, so it is not optional.
 
 Use web research for verification and be skeptical of your own sources. In study-only mode the cost of a wrong `allow` is unfiltered content; the cost of a wrong `block` is a broken study site. Neither is acceptable without a reason.
 
@@ -123,6 +156,23 @@ User: "block all of .com" or "allow youtube.com for study"
 
 1. For `.com`, do not add it; a single-label suffix rule blocks or allows the entire DNS tree.
 2. For a mixed-content site like `youtube.com`, explain that DNS cannot split study videos from entertainment on one domain — either the whole domain passes or it is blocked. Ask which is intended, or suggest a subject-specific alternative.
+
+### Example 5: Category intent ("I only want developer related things")
+
+1. Ask which country's government and essential services must never be blocked, and how to
+   treat the platforms named. Do not guess: the baseline is country-specific and the
+   platform answer changes the allowlist.
+2. Research the category's canonical sites and their support hosts. For development this
+   means more than the docs sites: package registries and their download hosts
+   (`pypi.org` + `pythonhosted.org`, `crates.io` + `static.crates.io`,
+   `registry.npmjs.org`), distribution mirrors (`deb.debian.org`, `archive.ubuntu.com`),
+   and asset hosts that break pages when blocked (`sstatic.net`, `mdn.mozilla.net`).
+   Without these the "developer mode" blocks `pip install` and `apt update`.
+3. Resolve each candidate; drop what does not resolve and say so.
+4. Write `default: block` with the essential-services baseline first, then the category.
+5. Validate; expect exit 0 and every rule listed.
+6. Present the mode, the baseline, the category, and **an explicit list of what stays
+   blocked** — the blocked set is what the user actually needs to know about.
 
 ## Troubleshooting
 

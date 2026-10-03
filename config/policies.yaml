@@ -1,21 +1,225 @@
-# SentinelDNS policy — study-only mode (smoke-test starter)
+# SentinelDNS policy — developer mode
+# Every domain not listed here is blocked. India government and essential
+# services are allowlisted first on purpose: they must survive any mode change.
 default: block
 rules:
+  # --- India: government and essential services (never blocked) ---
   - action: allow
-    pattern: khanacademy.org
-    reason: Study site for math, science, and computing
+    pattern: gov.in
+    reason: All Government of India domains (UIDAI/Aadhaar, DigiLocker, Income Tax, GST, Passport, EPFO, ESIC, cybercrime, myscheme, data.gov.in) via suffix match
   - action: allow
-    pattern: kastatic.org
-    reason: Khan Academy asset/CDN; Khan's own web-filter notice requires it unblocked
+    pattern: nic.in
+    reason: National Informatics Centre hosting, including NCERT and other government sites that are not under gov.in
   - action: allow
-    pattern: kasandbox.org
-    reason: Khan Academy exercise sandbox; Khan's own web-filter notice requires it unblocked
+    pattern: npci.org.in
+    reason: National Payments Corporation of India — UPI will not work without it
+  - action: allow
+    pattern: sbi.co.in
+    reason: State Bank of India, largest retail bank; net banking and UPI
+  - action: allow
+    pattern: onlinesbi.sbi
+    reason: SBI online banking host; the bare .sbi suffix cannot be used because single-label patterns are unsafe
+  - action: allow
+    pattern: hdfcbank.com
+    reason: HDFC Bank retail and net banking
+  - action: allow
+    pattern: icicibank.com
+    reason: ICICI Bank retail and net banking
+  - action: allow
+    pattern: axisbank.com
+    reason: Axis Bank retail and net banking
+  - action: allow
+    pattern: irctc.co.in
+    reason: Indian Railways online ticketing — highest-traffic essential booking site
   - action: allow
     pattern: wikipedia.org
-    reason: Encyclopedia
-  - action: allow
-    pattern: wiktionary.org
-    reason: Dictionary (study reference)
+    reason: Reference lookup during development
   - action: allow
     pattern: wikimedia.org
-    reason: Media host for article images (upload.wikimedia.org); Wikimedia production domain
+    reason: Media host for Wikipedia article images (upload.wikimedia.org)
+  - action: allow
+    pattern: wiktionary.org
+    reason: Dictionary lookup during development
+  - action: allow
+    pattern: khanacademy.org
+    reason: Free programming and computer-science courses
+  - action: allow
+    pattern: kasandbox.org
+    reason: Khan Academy exercise sandbox, used by the programming courses
+
+  # --- Package registries and download hosts (installs break without these) ---
+  - action: allow
+    pattern: pypi.org
+    reason: Python Package Index — pip install
+  - action: allow
+    pattern: pythonhosted.org
+    reason: PyPI file host — package downloads and the pip install itself
+  - action: allow
+    pattern: npmjs.com
+    reason: npm package registry and documentation
+  - action: allow
+    pattern: npmjs.org
+    reason: Legacy npm registry host still used for installs and auth
+  - action: allow
+    pattern: crates.io
+    reason: Rust crate registry — cargo install
+  - action: allow
+    pattern: static.crates.io
+    reason: Crate file host — cargo downloads
+  - action: allow
+    pattern: rustup.rs
+    reason: rustup toolchain installer
+  - action: allow
+    pattern: static.rust-lang.org
+    reason: Rust toolchain and component downloads
+  - action: allow
+    pattern: golang.org
+    reason: Go project site and documentation
+  - action: allow
+    pattern: go.dev
+    reason: Current Go documentation and tooling
+  - action: allow
+    pattern: dl.google.com
+    reason: Go toolchain and Android SDK downloads (googleapis.com is too broad on its own)
+  - action: allow
+    pattern: cdn.jsdelivr.net
+    reason: Frontend package CDN used by most JS projects
+  - action: allow
+    pattern: unpkg.com
+    reason: Frontend package CDN, commonly used in dev servers
+
+  # --- Linux distribution mirrors (apt/dpkg stop working without these) ---
+  - action: allow
+    pattern: deb.debian.org
+    reason: Debian package mirror — apt update and installs
+  - action: allow
+    pattern: security.debian.org
+    reason: Debian security updates mirror
+  - action: allow
+    pattern: archive.ubuntu.com
+    reason: Ubuntu package mirror — apt update and installs
+  - action: allow
+    pattern: packages.ubuntu.com
+    reason: Ubuntu package search
+  - action: allow
+    pattern: launchpad.net
+    reason: Ubuntu package builds, PPAs, and bug trackers
+  - action: allow
+    pattern: archlinux.org
+    reason: Arch Linux main site
+  - action: allow
+    pattern: wiki.archlinux.org
+    reason: Arch Wiki — the practical reference for pacman and system configuration
+
+  # --- Code hosting ---
+  - action: allow
+    pattern: github.com
+    reason: GitHub — repositories, issues, Actions, releases
+  - action: allow
+    pattern: githubusercontent.com
+    reason: GitHub raw file, avatar, release asset, and gist asset host; pages break without it
+  - action: allow
+    pattern: github.io
+    reason: GitHub Pages hosting for project documentation and demos
+  - action: allow
+    pattern: gitlab.com
+    reason: GitLab — repositories and CI
+  - action: allow
+    pattern: gitlab.io
+    reason: GitLab Pages hosting
+  - action: allow
+    pattern: bitbucket.org
+    reason: Bitbucket repositories
+
+  # --- Q&A and developer communities ---
+  - action: allow
+    pattern: stackoverflow.com
+    reason: Stack Overflow — primary developer Q&A
+  - action: allow
+    pattern: sstatic.net
+    reason: Stack Exchange asset host; without it Stack Overflow renders unstyled and images fail
+  - action: allow
+    pattern: superuser.com
+    reason: Super User — Linux and system administration Q&A
+  - action: allow
+    pattern: serverfault.com
+    reason: Server Fault — systems and infrastructure Q&A
+  - action: allow
+    pattern: askubuntu.com
+    reason: Ask Ubuntu — distribution-specific support Q&A
+
+  # --- Documentation ---
+  - action: allow
+    pattern: developer.mozilla.org
+    reason: MDN Web Docs — HTML, CSS, and browser API reference
+  - action: allow
+    pattern: mdn.mozilla.net
+    reason: MDN asset and interactive-example host
+  - action: allow
+    pattern: python.org
+    reason: Python project site and downloads
+  - action: allow
+    pattern: docs.python.org
+    reason: Python standard library documentation
+  - action: allow
+    pattern: nodejs.org
+    reason: Node.js site and distribution downloads
+  - action: allow
+    pattern: learn.microsoft.com
+    reason: Microsoft documentation, including Azure and .NET
+  - action: allow
+    pattern: docs.microsoft.com
+    reason: Legacy Microsoft documentation host, still linked from older content
+  - action: allow
+    pattern: developer.apple.com
+    reason: Apple developer documentation and downloads
+  - action: allow
+    pattern: readthedocs.io
+    reason: Read the Docs documentation hosting
+  - action: allow
+    pattern: readthedocs.build
+    reason: Read the Docs build host for pull-request previews
+  - action: allow
+    pattern: devdocs.io
+    reason: DevDocs — offline API documentation for many languages
+  - action: allow
+    pattern: man7.org
+    reason: man-pages for Linux, referenced constantly in documentation
+  - action: allow
+    pattern: kernel.org
+    reason: Linux kernel sources and documentation
+
+  # --- Developer tooling and sites ---
+  - action: allow
+    pattern: git-scm.com
+    reason: Git reference documentation
+  - action: allow
+    pattern: godbolt.org
+    reason: Compiler Explorer — testing compilers and assembly output
+  - action: allow
+    pattern: leetcode.com
+    reason: Coding practice and interview preparation
+  - action: allow
+    pattern: caniuse.com
+    reason: Browser feature-support tables
+  - action: allow
+    pattern: regex101.com
+    reason: Regex building and testing
+  - action: allow
+    pattern: jqplay.org
+    reason: jq filter playground
+  - action: allow
+    pattern: postman.com
+    reason: API client and request testing
+  - action: allow
+    pattern: w3schools.com
+    reason: Beginner tutorials and references
+  - action: allow
+    pattern: ctftime.org
+    reason: Capture-the-flag events and writeups, security practice
+  - action: allow
+    pattern: fonts.gstatic.com
+    reason: Google Fonts files loaded by documentation sites and app development
+  - action: allow
+    pattern: googleapis.com
+    reason: Google Fonts and common JavaScript APIs loaded by developer pages
