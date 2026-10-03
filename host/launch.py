@@ -20,8 +20,13 @@ import shutil
 import signal
 import subprocess
 import sys
+import sys as _sys
 import tempfile
 import time
+
+# Unbuffered: the launcher is supervised by a shell script that greps this log.
+if hasattr(_sys.stdout, 'reconfigure'):
+    _sys.stdout.reconfigure(line_buffering=True)
 
 from host.ipc import CoreClient, CoreUnavailable, ProtocolError
 
@@ -96,6 +101,14 @@ def write_bootstrap(path: pathlib.Path, socket_path: pathlib.Path, listen: str, 
     )
 
 
+def push_policy(client: CoreClient, policy_path: pathlib.Path) -> None:
+    validate_policy(policy_path)
+    client.request("policy.set", load_policy(policy_path))
+    active = client.request("policy.get")
+    print(f"policy pushed: default={active['default']}  rules={len(active['rules'])}"
+          f"  (from {policy_path.name})")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="host.launch", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -136,12 +149,7 @@ def main(argv: list[str] | None = None) -> None:
     client = CoreClient(str(socket_path))
     client.connect()
     if not args.no_policy:
-        validate_policy(policy_path)
-        policy = load_policy(policy_path)
-        client.request("policy.set", policy)
-        active = client.request("policy.get")
-        print(f"policy pushed: default={active['default']}  rules={len(active['rules'])}"
-              f"  (from {policy_path.name})")
+        push_policy(client, policy_path)
     else:
         print("policy: none pushed (default allow, nothing blocked)")
     print(f"statistics: {json.dumps(client.request('stats.get'))}")
@@ -155,16 +163,35 @@ def main(argv: list[str] | None = None) -> None:
         print(f"  resolvectl revert {target}")
 
     stopping = False
+    reload_requested = False
 
     def forward(signum: int, _frame: object) -> None:
         nonlocal stopping
         stopping = True
 
+    def on_hup(_signum: int, _frame: object) -> None:
+        # Signal handlers only set a flag; the reload runs on the main loop so it
+        # can reuse the single IPC connection the core services.
+        nonlocal reload_requested
+        reload_requested = True
+
     signal.signal(signal.SIGINT, forward)
     signal.signal(signal.SIGTERM, forward)
+    signal.signal(signal.SIGHUP, on_hup)
 
     try:
         while not stopping and core.poll() is None:
+            if reload_requested:
+                reload_requested = False
+                if args.no_policy:
+                    print("reload ignored: started with --no-policy")
+                else:
+                    try:
+                        push_policy(client, policy_path)
+                        client.request("cache.flush")
+                        print(f"reload complete at {time.strftime('%H:%M:%S')}; cache flushed")
+                    except (CoreUnavailable, ProtocolError, SystemExit) as exc:
+                        print(f"reload failed, keeping the previous policy: {exc}")
             time.sleep(0.25)
     finally:
         try:

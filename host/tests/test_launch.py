@@ -74,8 +74,14 @@ def main() -> None:
         assert ask(port, "github.com", 2) == 0, "allowlisted developer site was not allowed"
         assert ask(port, "uidai.gov.in", 3) == 0, "government suffix rule did not match"
         assert ask(port, "wireshark.org", 4) == 0, "networking site was not allowed"
-        assert ask(port, "youtube.com", 5) == 5, "social site was not refused"
-        assert ask(port, "netflix.com", 6) == 5, "streaming site was not refused"
+        # YouTube and Instagram are whole-domain allowances: DNS cannot select a
+        # topic within one hostname, so the user gets the full domain.
+        assert ask(port, "youtube.com", 5) == 0, "YouTube was explicitly allowed but did not resolve"
+        assert ask(port, "googlevideo.com", 6) == 0, "YouTube stream host did not resolve"
+        assert ask(port, "instagram.com", 7) == 0, "Instagram was explicitly allowed but did not resolve"
+        # Platforms that are still not allowlisted must stay blocked.
+        assert ask(port, "netflix.com", 8) == 5, "streaming site was not refused"
+        assert ask(port, "facebook.com", 9) == 5, "social site was not refused"
         print("ok   launcher serves DNS and enforces the shipped policy")
     finally:
         launcher.send_signal(signal.SIGINT)

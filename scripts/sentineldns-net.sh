@@ -5,6 +5,7 @@
 #   ./scripts/sentineldns-net.sh enable    point this machine's DNS at it
 #   ./scripts/sentineldns-net.sh status    show what is running and what DNS is in use
 #   ./scripts/sentineldns-net.sh disable   restore the original DNS
+#   ./scripts/sentineldns-net.sh reload    re-push policies.yaml without restarting
 #   ./scripts/sentineldns-net.sh stop      stop the core (leaves DNS alone)
 #
 # `enable` replaces the system resolver for the default-route links with the local
@@ -20,6 +21,7 @@ STATE_DIR="${XDG_RUNTIME_DIR:-$HOME/.cache}/sentineldns-net"
 PID_FILE="$STATE_DIR/core.pid"
 LOG_FILE="$STATE_DIR/core.log"
 BACKUP_FILE="$STATE_DIR/dns.backup"
+SOCKET_FILE="$STATE_DIR/core.sock"
 LISTEN_LINK_ARGS=()
 
 c_red=$'\033[31m'; c_green=$'\033[32m'; c_yellow=$'\033[33m'; c_off=$'\033[0m'
@@ -69,7 +71,7 @@ cmd_start() {
   info "starting core on 127.0.0.1:$PORT (log: $LOG_FILE)"
   # nohup without setsid: the recorded PID is the python process itself and stays
   # valid, which setsid would break by forking and exiting.
-  ( cd "$REPO" && nohup python3 -m host.launch --port "$PORT" >"$LOG_FILE" 2>&1 & echo $! >"$PID_FILE" )
+  ( cd "$REPO" && nohup python3 -u -m host.launch --port "$PORT" --socket "$SOCKET_FILE" >"$LOG_FILE" 2>&1 & echo $! >"$PID_FILE" )
   for _ in $(seq 1 40); do
     if ss -lun 2>/dev/null | grep -q ":$PORT "; then
       core_pid_effective > "$PID_FILE" 2>/dev/null || true
@@ -118,6 +120,27 @@ cmd_disable() {
   info "${c_green}disabled${c_off}: original DNS restored"
 }
 
+# Push the current policies.yaml to the running core without restarting it, so
+# editing the policy does not interrupt DNS.
+cmd_reload() {
+  core_running || die "core is not running; run '$0 start' first"
+  local pid; pid="$(core_pid_effective)"
+  [ -n "$pid" ] || die "could not find the launcher pid to signal"
+  # The core services one IPC connection at a time, and the launcher owns it, so
+  # the reload is a SIGHUP to the launcher rather than a second client.
+  kill -HUP "$pid" || die "failed to signal the launcher (pid $pid)"
+  local seen=0
+  for _ in $(seq 1 40); do
+    if grep -q "reload complete" "$LOG_FILE" 2>/dev/null; then seen=1; break; fi
+    if grep -q "reload failed" "$LOG_FILE" 2>/dev/null; then
+      tail -n 5 "$LOG_FILE" >&2; die "reload failed; the previous policy is still active"
+    fi
+    sleep 0.25
+  done
+  [ "$seen" = 1 ] || die "timed out waiting for the reload to be acknowledged"
+  grep "reload complete" "$LOG_FILE" | tail -1 | sed 's/^/  /'
+}
+
 cmd_status() {
   local color="$c_yellow"
   core_running && color="$c_green"
@@ -138,6 +161,7 @@ case "${1:-status}" in
   enable) cmd_enable ;;
   disable) cmd_disable ;;
   restart) cmd_stop; cmd_start ;;
+  reload) cmd_reload ;;
   status) cmd_status ;;
-  *) die "unknown command '$1' (use start|stop|enable|disable|restart|status)" ;;
+  *) die "unknown command '$1' (use start|stop|enable|disable|restart|reload|status)" ;;
 esac

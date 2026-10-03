@@ -231,6 +231,39 @@ rules:
     pattern: elastic.co
     reason: Elasticsearch and Logstash documentation for log analysis
 
+  # --- Whole-domain allowances (user opt-in) ---
+  # These are allowed in full because DNS filtering is domain-level: a topic
+  # cannot be selected within one hostname. /shorts/ and /watch/ are both
+  # www.youtube.com, so allowing YouTube allows Shorts and recommendations too.
+  # Use a browser extension for in-site filtering; see README.
+  - action: allow
+    pattern: youtube.com
+    reason: YouTube, allowed in full at the user's request; DNS cannot filter by topic within the domain
+  - action: allow
+    pattern: googlevideo.com
+    reason: YouTube video and audio stream delivery; without it playback fails even when youtube.com resolves
+  - action: allow
+    pattern: ytimg.com
+    reason: YouTube thumbnails and player images (i.ytimg.com); the apex has no A record, the subdomain pattern is what matches
+  - action: allow
+    pattern: ggpht.com
+    reason: YouTube channel and profile images (yt3.ggpht.com)
+  - action: allow
+    pattern: youtube-nocookie.com
+    reason: Privacy-enhanced YouTube embed host
+  - action: allow
+    pattern: instagram.com
+    reason: Instagram, allowed in full at the user's request; Reels and the feed share one hostname
+  - action: allow
+    pattern: fbcdn.net
+    reason: Facebook/Instagram media CDN; without it no photos, videos, or Reels load
+  - action: allow
+    pattern: ig.me
+    reason: Instagram short links (ig.me) used by profile and share links
+  - action: allow
+    pattern: gstatic.com
+    reason: Static assets served by many Google-hosted properties including the YouTube player
+
   # --- Documentation ---
   - action: allow
     pattern: developer.mozilla.org

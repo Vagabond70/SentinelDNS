@@ -46,6 +46,9 @@ python3 .opencode/skills/sentineldns-policy/scripts/validate_policies.py config/
 ./scripts/sentineldns-net.sh disable   # restore the original DNS
 ```
 
+`reload` re-pushes `config/policies.yaml` to the running core over SIGHUP and flushes the
+answer cache, so policy edits apply without dropping DNS.
+
 `enable` redirects the system resolver for the default-route interface to the local
 core, so every lookup on the machine is filtered by `config/policies.yaml`. It does not
 survive a reboot; re-run `start` and `enable` after one. While it is enabled, DNS fails
