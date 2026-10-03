@@ -148,6 +148,89 @@ rules:
     pattern: askubuntu.com
     reason: Ask Ubuntu — distribution-specific support Q&A
 
+  # --- Networking and infrastructure ---
+  - action: allow
+    pattern: ietf.org
+    reason: IETF — RFCs, drafts, and standards that define the protocols
+  - action: allow
+    pattern: rfc-editor.org
+    reason: RFC Editor — canonical RFC text
+  - action: allow
+    pattern: datatracker.ietf.org
+    reason: IETF Datatracker — document status, errata, and working groups
+  - action: allow
+    pattern: wireshark.org
+    reason: Wireshark — packet analysis, the core troubleshooting tool
+  - action: allow
+    pattern: nmap.org
+    reason: Nmap — network scanning and service detection
+  - action: allow
+    pattern: tcpdump.org
+    reason: tcpdump packet capture
+  - action: allow
+    pattern: bgp.he.net
+    reason: Hurricane Electric BGP toolkit — routing and prefix lookup
+  - action: allow
+    pattern: cisco.com
+    reason: Cisco networking hardware, configuration, and documentation
+  - action: allow
+    pattern: juniper.net
+    reason: Juniper Networks routing and security documentation
+  - action: allow
+    pattern: mikrotik.com
+    reason: MikroTik RouterOS documentation and downloads
+  - action: allow
+    pattern: freebsd.org
+    reason: FreeBSD documentation and handbook, widely used in networking study
+  - action: allow
+    pattern: nginx.org
+    reason: nginx documentation and packages
+  - action: allow
+    pattern: apache.org
+    reason: Apache HTTP Server documentation
+  - action: allow
+    pattern: docs.aws.amazon.com
+    reason: AWS documentation including VPC, Route 53, and networking services
+  - action: allow
+    pattern: aws.amazon.com
+    reason: AWS service console
+  - action: allow
+    pattern: developers.cloudflare.com
+    reason: Cloudflare developer documentation, including DNS and Workers
+  - action: allow
+    pattern: docs.docker.com
+    reason: Docker documentation
+  - action: allow
+    pattern: hub.docker.com
+    reason: Docker Hub — image pulls
+  - action: allow
+    pattern: kubernetes.io
+    reason: Kubernetes documentation and API reference
+  - action: allow
+    pattern: k8s.io
+    reason: Kubernetes registry and release artifacts
+  - action: allow
+    pattern: developer.hashicorp.com
+    reason: Terraform and other HashiCorp documentation
+  - action: allow
+    pattern: docs.ansible.com
+    reason: Ansible documentation
+  - action: allow
+    pattern: prometheus.io
+    reason: Prometheus documentation; metrics are how networks get debugged
+  - action: allow
+    pattern: grafana.com
+    reason: Grafana dashboards for network and system observability
+  - action: allow
+    pattern: postgresql.org
+    reason: PostgreSQL documentation
+  - action: allow
+    pattern: redis.io
+    reason: Redis documentation
+  - action: allow
+    pattern: elastic.co
+    reason: Elasticsearch and Logstash documentation for log analysis
+
   # --- Documentation ---
   - action: allow
     pattern: developer.mozilla.org

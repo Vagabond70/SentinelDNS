@@ -32,6 +32,7 @@ ctest --preset default
 python3 scripts/validate_openapi.py
 python3 agent/tests/test_contracts.py
 python3 host/tests/test_server.py
+python3 host/tests/test_launch.py
 python3 tests/integration/test_core_contract.py
 python3 .opencode/skills/sentineldns-policy/scripts/validate_policies.py config/policies.yaml
 ```
