@@ -96,7 +96,7 @@ CoreConfiguration FileConfigurationSource::load() const {
   if (auto it = raw.find("upstream_dns.port"); it != raw.end()) cfg.upstream_port = parse_port(it->second, "upstream_port");
   if (auto it = raw.find("cache.enabled"); it != raw.end()) cfg.cache.enabled = (it->second == "true");
   if (auto it = raw.find("cache.max_entries"); it != raw.end()) cfg.cache.max_entries = static_cast<std::size_t>(std::stoull(it->second));
-  if (auto it = raw.find("policy.rules_file"); it != raw.end()) cfg.policy.rules_file = it->second;
+  if (auto it = raw.find("ipc.socket_path"); it != raw.end()) cfg.ipc.socket_path = it->second;
   if (auto it = raw.find("telemetry.enabled"); it != raw.end()) cfg.telemetry.enabled = (it->second == "true");
   if (auto it = raw.find("telemetry.retention_days"); it != raw.end()) cfg.telemetry.retention_days = std::stoi(it->second);
   if (auto it = raw.find("agent.enabled"); it != raw.end()) cfg.agent.enabled = (it->second == "true");

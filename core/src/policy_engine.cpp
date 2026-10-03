@@ -40,7 +40,14 @@ std::string describe(const Policy& policy) {
 }
 } // namespace
 
-PolicyEngine::PolicyEngine(std::vector<Policy> policies) : policies_(std::move(policies)) {
+PolicyEngine::PolicyEngine(std::vector<Policy> policies, Decision default_decision)
+    : default_decision_(default_decision) {
+  set_policies(std::move(policies), default_decision);
+}
+
+void PolicyEngine::set_policies(std::vector<Policy> policies, Decision default_decision) {
+  policies_ = std::move(policies);
+  default_decision_ = default_decision;
   for (auto& policy : policies_) policy.pattern = strip_trailing_dots(policy.pattern);
 }
 
@@ -52,7 +59,11 @@ PolicyAssessment PolicyEngine::evaluate(const QueryContext& query) const {
     if (!policy.enabled || matches(policy.pattern, domain) == false) continue;
     if (policy.pattern.size() > best_len) { best = &policy; best_len = policy.pattern.size(); }
   }
-  if (best == nullptr) return {};
-  return {best->decision, "policy " + describe(*best)};
+  if (best == nullptr) {
+    if (default_decision_ == Decision::block) return {Decision::block, "default block"};
+    return {default_decision_, ""};
+  }
+  std::string reason = !best->reason.empty() ? best->reason : ("policy " + describe(*best));
+  return {best->decision, std::move(reason)};
 }
 } // namespace sentineldns

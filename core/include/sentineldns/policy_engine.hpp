@@ -13,9 +13,13 @@ class IPolicyEngine { public: virtual ~IPolicyEngine() = default; virtual Policy
 // validating the domain before evaluation.
 class PolicyEngine final : public IPolicyEngine {
  public:
-  explicit PolicyEngine(std::vector<Policy> policies = {});
+  explicit PolicyEngine(std::vector<Policy> policies = {}, Decision default_decision = Decision::allow);
   PolicyAssessment evaluate(const QueryContext&) const override;
+  void set_policies(std::vector<Policy> policies, Decision default_decision = Decision::allow);
+  Decision default_decision() const { return default_decision_; }
+  const std::vector<Policy>& policies() const { return policies_; }
  private:
   std::vector<Policy> policies_;
+  Decision default_decision_ = Decision::allow;
 };
 } // namespace sentineldns

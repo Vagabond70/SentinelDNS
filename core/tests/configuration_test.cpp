@@ -32,8 +32,8 @@ upstream_dns:
 cache:
   enabled: false
   max_entries: 500
-policy:
-  rules_file: rules.yaml
+ipc:
+  socket_path: /tmp/core.sock
 telemetry:
   enabled: false
   retention_days: 3
@@ -52,7 +52,7 @@ logging:
   assert(cfg.upstream_port == 5353);
   assert(cfg.cache.enabled == false);
   assert(cfg.cache.max_entries == 500);
-  assert(cfg.policy.rules_file == "rules.yaml");
+  assert(cfg.ipc.socket_path == "/tmp/core.sock");
   assert(cfg.telemetry.enabled == false);
   assert(cfg.telemetry.retention_days == 3);
   assert(cfg.agent.enabled == true);
@@ -78,7 +78,7 @@ upstream_dns:
   assert(cfg.upstream_port == 53);
   assert(cfg.cache.enabled == true);
   assert(cfg.cache.max_entries == 10000);
-  assert(cfg.policy.rules_file.empty());
+  assert(cfg.ipc.socket_path.empty());
   assert(cfg.telemetry.enabled == true);
   assert(cfg.telemetry.retention_days == 7);
   assert(cfg.agent.enabled == false);
@@ -98,8 +98,8 @@ port = 53
 [cache]
 enabled = false
 max_entries = 256
-[policy]
-rules_file = "policies.toml"
+[ipc]
+socket_path = "core.sock"
 [telemetry]
 enabled = false
 retention_days = 2
@@ -115,7 +115,7 @@ level = "warn"
   assert(cfg.upstream_dns == "9.9.9.9");
   assert(cfg.upstream_port == 53);
   assert(cfg.cache.max_entries == 256);
-  assert(cfg.policy.rules_file == "policies.toml");
+  assert(cfg.ipc.socket_path == "core.sock");
   assert(cfg.logging.level == "warn");
 }
 

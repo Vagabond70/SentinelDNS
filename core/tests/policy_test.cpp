@@ -8,7 +8,7 @@ using namespace sentineldns;
 
 QueryContext query(std::string domain) { return QueryContext{DnsQuestion{std::move(domain)}, "test-client", {}}; }
 Policy rule(std::string id, std::string pattern, Decision decision, bool enabled = true) {
-  return Policy{std::move(id), std::move(pattern), decision, enabled};
+  return Policy{std::move(id), std::move(pattern), decision, enabled, {}};
 }
 
 void no_policies_allows() {
@@ -103,6 +103,20 @@ void case_variants_still_respect_specificity() {
   assert(engine.evaluate(query("SAFE.EVIL.TEST")).decision == Decision::allow);
   assert(engine.evaluate(query("other.EVIL.TEST")).decision == Decision::block);
 }
+
+void configurable_default_block() {
+  PolicyEngine engine({}, Decision::block);
+  assert(engine.evaluate(query("unmatched.test")).decision == Decision::block);
+  assert(engine.evaluate(query("unmatched.test")).reason == "default block");
+}
+
+void rule_reason_carried_in_assessment() {
+  Policy rule_with_reason{"p1", "study.test", Decision::allow, true, "Study site for math"};
+  PolicyEngine engine({rule_with_reason}, Decision::block);
+  const auto res = engine.evaluate(query("study.test"));
+  assert(res.decision == Decision::allow);
+  assert(res.reason == "Study site for math");
+}
 }
 
 int main() {
@@ -122,4 +136,6 @@ int main() {
   fully_qualified_pattern_still_matches();
   pattern_of_only_dots_never_matches();
   case_variants_still_respect_specificity();
+  configurable_default_block();
+  rule_reason_carried_in_assessment();
 }

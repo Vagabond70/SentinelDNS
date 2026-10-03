@@ -20,13 +20,22 @@ DnsResponse DnsServer::handle(const QueryContext& q) {
   const Decision decision = policy.decision == Decision::observe || threat.decision == Decision::observe
       ? Decision::observe : Decision::allow;
   DnsAnswer answer;
-  if (auto hit = cache_.get(q.question)) answer = *hit;
-  else {
+  bool is_hit = false;
+  if (auto hit = cache_.get(q.question)) {
+    answer = *hit;
+    is_hit = true;
+    telemetry_.record_cache_hit();
+  } else {
+    telemetry_.record_cache_miss();
     answer = resolver_.resolve(q);
-    cache_.put(q.question, answer);
+    if (answer.records.empty()) {
+      telemetry_.record_resolver_error();
+    } else {
+      cache_.put(q.question, answer);
+    }
   }
   DnsResponse response{.decision = decision, .reason = {}, .answer = std::move(answer)};
-  telemetry_.record({q, response});
+  telemetry_.record(QueryEvent{q, response, is_hit});
   return response;
 }
-} // TODO: listener, wire parsing, TTLs
+}

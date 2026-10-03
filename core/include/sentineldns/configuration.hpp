@@ -4,7 +4,7 @@
 #include <string>
 namespace sentineldns {
 struct CacheConfig { bool enabled = true; std::size_t max_entries = 10000; };
-struct PolicyConfig { std::string rules_file; };
+struct IpcConfig { std::string socket_path; };
 struct TelemetryConfig { bool enabled = true; int retention_days = 7; };
 struct AgentConfig { bool enabled = false; std::string api_base_url = "http://127.0.0.1:8080"; };
 struct LoggingConfig { std::string level = "info"; };
@@ -15,7 +15,7 @@ struct CoreConfiguration {
   std::string upstream_dns;
   unsigned short upstream_port = 53;
   CacheConfig cache;
-  PolicyConfig policy;
+  IpcConfig ipc;
   TelemetryConfig telemetry;
   AgentConfig agent;
   LoggingConfig logging;
