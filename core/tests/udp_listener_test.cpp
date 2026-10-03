@@ -2,6 +2,8 @@
 #include "sentineldns/cache.hpp"
 #include "sentineldns/dns_wire.hpp"
 #include "sentineldns/policy_engine.hpp"
+#include "sentineldns/telemetry.hpp"
+#include "sentineldns/threat_engine.hpp"
 #include <cassert>
 #include <cstring>
 #include <iostream>
@@ -20,9 +22,9 @@ typedef int socket_t;
 #define CLOSE_SOCK(s) close(s)
 #endif
 
-namespace {
 using namespace sentineldns;
 
+namespace {
 class StubResolver final : public IResolver {
  public:
   DnsAnswer resolve(const QueryContext& q) override {
@@ -32,12 +34,6 @@ class StubResolver final : public IResolver {
     return DnsAnswer{};
   }
 };
-
-#include "sentineldns/telemetry.hpp"
-#include "sentineldns/threat_engine.hpp"
-
-namespace {
-using namespace sentineldns;
 
 void udp_listener_end_to_end_test() {
   PolicyEngine policy({Policy{"r1", "block.example.com", Decision::block, true, "blocked"}});

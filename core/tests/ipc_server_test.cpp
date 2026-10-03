@@ -18,6 +18,7 @@ typedef SOCKET ipc_socket_t;
 #define CLOSE_IPC(s) closesocket(s)
 #else
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
 typedef int ipc_socket_t;
@@ -70,6 +71,14 @@ void ipc_server_end_to_end_test() {
 
   assert(server.start());
   assert(server.is_running());
+
+#ifndef _WIN32
+  // The socket's file mode is the access control; bind() alone would leave it
+  // at the umask default and let any local user push a policy.set.
+  struct stat sock_stat{};
+  assert(stat(sock_path.c_str(), &sock_stat) == 0);
+  assert((sock_stat.st_mode & 07777) == 0600);
+#endif
 
   ipc_socket_t client = socket(AF_UNIX, SOCK_STREAM, 0);
   assert(client != ~static_cast<ipc_socket_t>(0));

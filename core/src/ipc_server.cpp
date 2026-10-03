@@ -19,6 +19,7 @@ typedef SOCKET ipc_socket_t;
 #else
 #include <sys/select.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
 typedef int ipc_socket_t;
@@ -137,6 +138,17 @@ bool IpcServer::start() {
     CLOSE_IPC_SOCK(sock);
     return false;
   }
+
+#ifndef _WIN32
+  // docs/api/ipc.md makes the socket's file mode the access control for the
+  // single-user design. bind() only subtracts the umask, so tighten it here and
+  // fail closed rather than serve a socket other local users can reach.
+  if (chmod(socket_path_.c_str(), 0600) != 0) {
+    CLOSE_IPC_SOCK(sock);
+    std::remove(socket_path_.c_str());
+    return false;
+  }
+#endif
 
   if (listen(sock, 5) < 0) {
     CLOSE_IPC_SOCK(sock);
