@@ -17,6 +17,9 @@ merges — never an API write.
   (NDJSON over a 0600 Unix socket).
 - `agent/` — the editing-agent toolset. Policy changes are edits to `config/policies.yaml`
   via the `sentineldns-policy` skill, validated locally, merged through git review.
+- `extension/` — cross-browser (Chromium MV3 + Firefox MV3) content-filter extension using a
+  tiered **System 1** pipeline (structural rules, user topic/creator profiles, and a local
+  sub-millisecond topic classifier) for in-site YouTube and Instagram filtering.
 - `api/` + `docs/` — the shared contracts (`api/openapi.yaml`, `docs/api/ipc.md`).
 
 Two policy modes share one schema (`default` + `{action, pattern, reason}` rules): **study
@@ -35,6 +38,8 @@ python3 host/tests/test_server.py
 python3 host/tests/test_launch.py
 python3 tests/integration/test_core_contract.py
 python3 .opencode/skills/sentineldns-policy/scripts/validate_policies.py config/policies.yaml
+node --test extension/tests/test_classifier.mjs
+python3 extension/tests/test_build.py
 ```
 
 ## Running it on this machine

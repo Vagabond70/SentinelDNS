@@ -1,0 +1,81 @@
+{
+  "manifest_version": 3,
+  "name": "SentinelDNS Content Filter",
+  "version": "0.1.0",
+  "description": "Local-first System 1 content filter for YouTube and Instagram: blocks Shorts, Reels, and algorithmic feeds with fast on-device topic classification.",
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "action": {
+    "default_title": "SentinelDNS Content Filter",
+    "default_popup": "src/ui/popup.html",
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "48": "assets/icons/icon48.png",
+      "128": "assets/icons/icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "src/ui/options.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "*://*.youtube.com/*",
+    "*://*.instagram.com/*",
+    "https://api.typesafe.ai/*",
+    "https://openrouter.ai/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.youtube.com/*"
+      ],
+      "css": [
+        "src/content/early.css"
+      ],
+      "js": [
+        "src/content/common.js",
+        "src/content/youtube.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://*.instagram.com/*"
+      ],
+      "css": [
+        "src/content/early.css"
+      ],
+      "js": [
+        "src/content/common.js",
+        "src/content/instagram.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/ui/blocked.html",
+        "src/ui/blocked.css",
+        "src/ui/blocked.js",
+        "assets/icons/icon48.png",
+        "assets/icons/icon128.png"
+      ],
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://*.instagram.com/*"
+      ]
+    }
+  ]
+}

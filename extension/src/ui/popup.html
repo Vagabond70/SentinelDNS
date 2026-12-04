@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>SentinelDNS Content Filter</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="hdr">
+      <div class="brand">
+        <img src="../../assets/icons/icon48.png" alt="SentinelDNS" width="24" height="24" />
+        <div>
+          <h1>SentinelDNS</h1>
+          <p class="sub" id="model-badge">System 1 Content Filter</p>
+        </div>
+      </div>
+      <label class="switch" title="Enable or pause content filtering">
+        <input type="checkbox" id="toggle-enabled" />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <section class="card">
+      <div class="row-label">Mode</div>
+      <div class="mode-group" role="group" aria-label="Filter mode">
+        <button type="button" class="mode-btn" data-mode="study">Study</button>
+        <button type="button" class="mode-btn" data-mode="balanced">Balanced</button>
+        <button type="button" class="mode-btn" data-mode="custom">Custom</button>
+      </div>
+    </section>
+
+    <section class="card toggles">
+      <label class="chk"><input type="checkbox" id="chk-shorts" /><span>Block YouTube Shorts</span></label>
+      <label class="chk"><input type="checkbox" id="chk-reels" /><span>Block Instagram Reels</span></label>
+      <label class="chk"><input type="checkbox" id="chk-explore" /><span>Block Instagram Explore</span></label>
+      <label class="chk"><input type="checkbox" id="chk-home" /><span>Hide YouTube Home Feed</span></label>
+      <label class="chk"><input type="checkbox" id="chk-system1" /><span>Topic Classifier (Local / Jev)</span></label>
+    </section>
+
+    <section class="card jev-banner" id="jev-status">Local classifier only (Jev off)</section>
+
+    <section class="card stats-grid">
+      <div class="stat">
+        <span class="stat-val" id="stat-blocked">0</span>
+        <span class="stat-lbl">Filtered</span>
+      </div>
+      <div class="stat">
+        <span class="stat-val" id="stat-allowed">0</span>
+        <span class="stat-lbl">Allowed</span>
+      </div>
+      <div class="stat">
+        <span class="stat-val" id="stat-latency">0.0 ms</span>
+        <span class="stat-lbl">Avg System 1</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <span class="row-label">Recent Decisions</span>
+        <button type="button" class="link-btn" id="btn-reset">Reset</button>
+      </div>
+      <ul class="events" id="events-list"></ul>
+    </section>
+
+    <footer class="ftr">
+      <button type="button" class="primary-btn" id="btn-options">Topic Profiles &amp; Sandbox</button>
+    </footer>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

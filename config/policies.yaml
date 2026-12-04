@@ -339,3 +339,11 @@ rules:
   - action: allow
     pattern: googleapis.com
     reason: Google Fonts and common JavaScript APIs loaded by developer pages
+
+  # --- Content-filter System One API (optional jev-1.14.0 escalation) ---
+  - action: allow
+    pattern: api.typesafe.ai
+    reason: TypeSafe AI System One endpoint (/v1/systemone, jev-1.14.0) used by the SentinelDNS content-filter extension
+  - action: allow
+    pattern: openrouter.ai
+    reason: OpenRouter Decisions API (/api/alpha/decisions, typesafe/jev-1.14) optional fallback endpoint for the content-filter extension

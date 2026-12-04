@@ -1,7 +1,7 @@
 # SentinelDNS working guide
 
-Local-first, single-user DNS security agent. C++20 domain core + a not-yet-implemented
-local control plane. Bootstrap contracts exist; most runtime behavior does not.
+Local-first, single-user DNS security agent. C++20 domain core (`sentineldns-core`) + Python
+stdlib local control plane (`host/`) communicating via NDJSON over a 0600 Unix domain socket.
 
 ## Roles and ownership
 
@@ -9,7 +9,7 @@ Two developers work this repo:
 
 * **Person 1 — C++ core:** `core/`. Do not implement, refactor, or debug it by default.
   Unfinished core work is *reported, not fixed*. Only cross the line when explicitly delegated.
-* **Person 2 — agent/platform:** `agent/`, `ui/`, `docs/`, `scripts/`, repo tooling.
+* **Person 2 — agent/platform:** `agent/`, `host/`, `extension/`, `ui/`, `docs/`, `scripts/`, repo tooling.
 * `api/` is a shared contract; Person 2 owns the spec. `tests/integration/` is shared.
 
 Branches are `core/<topic>` / `agent/<topic>` / `api/<topic>` / `docs/<topic>` with
@@ -27,6 +27,9 @@ python3 agent/tests/test_contracts.py
 python3 host/tests/test_server.py
 python3 host/tests/test_launch.py
 python3 tests/integration/test_core_contract.py
+python3 .opencode/skills/sentineldns-policy/scripts/validate_policies.py config/policies.yaml
+node --test extension/tests/test_classifier.mjs
+python3 extension/tests/test_build.py
 ```
 
 Toolchain on this machine is complete: cmake 4.4, ninja, g++ 16, clang-format, Python 3.14.
@@ -45,13 +48,13 @@ and threat. `tests/integration/test_core_contract.py` is the Python harness that
 real binary over IPC and the DNS listener; it needs `build/core/sentineldns-core` to exist.
 `dddd.md` has a Definition-of-Done per core task: stable interface, focused tests,
 warning-free build, truthful `TODO`s. Note `-Wall -Wextra -Wpedantic` is `PRIVATE` to
-`sentineldns_core`, so it covers `core/src/` but not test files or `main.cpp`. Note `-Wall -Wextra -Wpedantic` is `PRIVATE` to `sentineldns_core`, so it
-covers `core/src/` but not test files.
+`sentineldns_core`, so it covers `core/src/` but not test files or `main.cpp`.
 
 There is no pre-commit config and no task runner (no Makefile/justfile) — C++ formatting is
 unenforced. CI is a single job, `.github/workflows/ci.yml`: it bypasses the Ninja presets,
-running `cmake -S . -B build` + `cmake --build build --parallel`, then ctest, then both Python
-checks. It has no lint or format step. Nothing verifies formatting or style except you.
+running `cmake -S . -B build` + `cmake --build build --parallel`, then ctest, then all five
+Python checks (`validate_openapi.py`, `test_contracts.py`, `test_server.py`, `test_launch.py`,
+`test_core_contract.py`). It has no lint or format step. Nothing verifies formatting or style except you.
 
 ## Core architecture contract
 
@@ -77,7 +80,9 @@ prints `ready <pid>` on stdout once both the DNS listener and the IPC socket are
 
 Known-open item in `core/`, Person 1's to fix: the UDP listener services the socket on one
 thread, so a slow upstream stalls every other client. It is written up in `docs/reviews/`.
-`ui/` is still empty, so the product has no UI.
+`ui/` is still empty, so the product has no UI. In `host/server.py`, `GET /api/v1/domains/{domain}`
+and `POST /api/v1/test/upstream` are still stubbed to return 502 `unimplemented`. `host/launch.py`
+and `scripts/sentineldns-net.sh` supervise the core and support `SIGHUP` policy reload.
 
 The blocked-response wire format is still TODO: `encode_response` maps `BLOCK` to REFUSED
 (rcode 5), which is provisional and not the final agreed denial shape. Keep that TODO
